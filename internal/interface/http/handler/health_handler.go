@@ -4,39 +4,39 @@ import (
 	"net/http"
 
 	"eastwater-backend/internal/core/common"
-	"eastwater-backend/internal/core/service"
+	"eastwater-backend/internal/core/port"
 	"github.com/gin-gonic/gin"
 )
 
 // HealthHandler provides readiness and liveness health checks
 type HealthHandler struct {
-	integrationService *service.IntegrationService
+	hikPort port.HikCentralPort
 }
 
 // NewHealthHandler creates a new instance of HealthHandler
-func NewHealthHandler(integrationService *service.IntegrationService) *HealthHandler {
+func NewHealthHandler(hikPort port.HikCentralPort) *HealthHandler {
 	return &HealthHandler{
-		integrationService: integrationService,
+		hikPort: hikPort,
 	}
 }
 
-// HealthCheck responds with current application status and 3rd party probe
+// HealthCheck responds with current application status and HikCentral probe
 // @Summary Health Check
-// @Description Checks service health and outbound 3rd-party connectivity
+// @Description Checks service health and outbound HikCentral connectivity
 // @Tags System
 // @Produce json
 // @Success 200 {object} common.APIResponse "Service Healthy"
 // @Router /health [get]
 func (h *HealthHandler) HealthCheck(c *gin.Context) {
-	thirdPartyStatus := "connected"
-	if err := h.integrationService.CheckThirdPartyHealth(c.Request.Context()); err != nil {
-		thirdPartyStatus = "unreachable"
+	hikStatus := "connected"
+	if err := h.hikPort.CheckHealth(c.Request.Context()); err != nil {
+		hikStatus = "unreachable"
 	}
 
 	common.SuccessResponse(c, "Service is healthy", gin.H{
-		"status":      "ok",
-		"database":    "none (stateless proxy)",
-		"third_party": thirdPartyStatus,
+		"status":     "ok",
+		"database":   "none (stateless proxy)",
+		"hikcentral": hikStatus,
 	})
 }
 

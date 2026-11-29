@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"eastwater-backend/internal/adapter/thirdparty"
 	"eastwater-backend/internal/adapter/hikcentral"
 	"eastwater-backend/internal/config"
 	"eastwater-backend/internal/core/port"
@@ -44,36 +43,30 @@ func main() {
 	// 1. Centralized Configuration
 	cfg := config.LoadConfig()
 
-	// 2. Outbound Adapters (Ports & Adapters pattern)
+	// 2. Outbound HikCentral Adapter (Ports & Adapters pattern)
 	// Database connection is intentionally omitted as this service acts as an API proxy/integration gateway.
-	var thirdPartyAdapter port.ThirdPartyPort
 	var hikCentralAdapter port.HikCentralPort
 
 	if cfg.ThirdParty.UseMock {
-		log.Println("[Init] ⚠️ Running with in-memory Mock 3rd-Party & HikCentral Pro Adapters")
-		thirdPartyAdapter = thirdparty.NewMockAdapter()
+		log.Println("[Init] ⚠️ Running with in-memory / JSON Mock HikCentral Pro Adapter")
 		hikCentralAdapter = hikcentral.NewMockAdapter()
 	} else {
-		log.Printf("[Init] 🌐 Connected to 3rd-Party API at: %s", cfg.ThirdParty.BaseURL)
-		thirdPartyAdapter = thirdparty.NewAdapter(cfg.ThirdParty)
+		log.Printf("[Init] 🌐 Connected to HikCentral Pro API at: %s", cfg.ThirdParty.BaseURL)
 		hikCentralAdapter = hikcentral.NewAdapter(cfg.ThirdParty)
 	}
 
 	// 3. Core Business Services (Dependencies injected via interfaces)
-	integrationService := service.NewIntegrationService(thirdPartyAdapter)
 	personService := service.NewPersonService(hikCentralAdapter)
 
 	// 4. Primary Delivery / Interface Handlers
-	integrationHandler := handler.NewIntegrationHandler(integrationService)
 	personHandler := handler.NewPersonHandler(personService)
-	healthHandler := handler.NewHealthHandler(integrationService)
+	healthHandler := handler.NewHealthHandler(hikCentralAdapter)
 
 	// 5. Router & HTTP Server Setup
 	router := httpRouter.NewRouter(httpRouter.RouterDeps{
-		Config:             cfg,
-		IntegrationHandler: integrationHandler,
-		PersonHandler:      personHandler,
-		HealthHandler:      healthHandler,
+		Config:        cfg,
+		PersonHandler: personHandler,
+		HealthHandler: healthHandler,
 	})
 
 	serverAddr := fmt.Sprintf(":%s", cfg.App.Port)

@@ -1,0 +1,30 @@
+# Git & version control
+.git
+.gitignore
+
+# Build outputs
+bin/
+dist/
+server
+app
+main
+
+# Local environment files (injected via docker-compose)
+.env
+.env.*
+!.env.example
+
+# OS & Editor files
+.DS_Store
+.idea/
+.vscode/
+.agents/
+
+# Test & docs artifacts
+*.test
+*.out
+*.log
+*.pdf
+tmp/
+temp/
+

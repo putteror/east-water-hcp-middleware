@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -29,6 +31,20 @@ type Adapter struct {
 	httpClient *http.Client
 }
 
+func (a *Adapter) logDebug(format string, v ...interface{}) {
+	if a.cfg.Debug {
+		log.Printf("[HikCentral DEBUG] "+format, v...)
+	}
+}
+
+func formatBadRespError(statusCode int, err error, body []byte) error {
+	snippet := strings.TrimSpace(string(body))
+	if len(snippet) > 150 {
+		snippet = snippet[:150] + "..."
+	}
+	return fmt.Errorf("%w: (HTTP %d) %v | Body: %s", common.ErrThirdPartyBadResp, statusCode, err, snippet)
+}
+
 // NewAdapter creates a new HikCentral Pro HTTP adapter
 func NewAdapter(cfg config.ThirdPartyConfig) *Adapter {
 	transport := &http.Transport{
@@ -41,6 +57,9 @@ func NewAdapter(cfg config.ThirdPartyConfig) *Adapter {
 		MaxIdleConnsPerHost: 20,
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: true, // Allow self-signed SSL certs commonly used in on-premise HikCentral Pro
+		},
 	}
 
 	timeout := cfg.Timeout
@@ -89,10 +108,11 @@ func (a *Adapter) CreatePerson(ctx context.Context, payload *schema.HikCreatePer
 	if err != nil {
 		return nil, err
 	}
+	a.logDebug("CreatePerson %s -> HTTP %d: %s", endpoint, resp.StatusCode, string(respBody))
 
 	var hikResp schema.HikApiResponse[schema.HikAppointmentV2Result]
 	if err := json.Unmarshal(respBody, &hikResp); err != nil {
-		return nil, fmt.Errorf("%w: %v", common.ErrThirdPartyBadResp, err)
+		return nil, formatBadRespError(resp.StatusCode, err, respBody)
 	}
 
 	if hikResp.Code != "0" {
@@ -159,10 +179,11 @@ func (a *Adapter) UpdatePerson(ctx context.Context, payload *schema.HikCreatePer
 	if err != nil {
 		return nil, err
 	}
+	a.logDebug("UpdatePerson %s -> HTTP %d: %s", endpoint, resp.StatusCode, string(respBody))
 
 	var hikResp schema.HikApiResponse[map[string]interface{}]
 	if err := json.Unmarshal(respBody, &hikResp); err != nil {
-		return nil, fmt.Errorf("%w: %v", common.ErrThirdPartyBadResp, err)
+		return nil, formatBadRespError(resp.StatusCode, err, respBody)
 	}
 
 	if hikResp.Code != "0" {
@@ -243,10 +264,11 @@ func (a *Adapter) GetPeople(ctx context.Context, query schema.PersonSearchQuery)
 	if err != nil {
 		return nil, 0, err
 	}
+	a.logDebug("GetPeople %s -> HTTP %d: %s", endpoint, resp.StatusCode, string(respBody))
 
 	var hikResp schema.HikApiResponse[schema.HikAppointmentListResult]
 	if err := json.Unmarshal(respBody, &hikResp); err != nil {
-		return nil, 0, fmt.Errorf("%w: %v", common.ErrThirdPartyBadResp, err)
+		return nil, 0, formatBadRespError(resp.StatusCode, err, respBody)
 	}
 
 	if hikResp.Code != "0" {
@@ -376,17 +398,51 @@ func (a *Adapter) CheckHealth(ctx context.Context) error {
 	return nil
 }
 
-// buildAppointmentV2Payload constructs the HikVisitorAppointmentV2Request payload
-func (a *Adapter) buildAppointmentV2Payload(appointRecordID string, payload *schema.HikCreatePersonPayload) *schema.HikVisitorAppointmentV2Request {
-	startTime := payload.BeginTime
-	if startTime == "" {
-		startTime = time.Now().Format("2006-01-02T15:04:05+07:00")
+func normalizeHikDateTime(input string, defaultOffset time.Duration) string {
+	loc := time.FixedZone("Asia/Bangkok", 7*3600)
+	now := time.Now().In(loc)
+
+	if strings.TrimSpace(input) == "" {
+		return now.Add(defaultOffset).Format("2006-01-02T15:04:05+07:00")
 	}
 
-	endTime := payload.EndTime
-	if endTime == "" {
-		endTime = time.Now().Add(365 * 24 * time.Hour).Format("2006-01-02T15:04:05+07:00")
+	formats := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02T15:04:05+07:00",
+		"2006-01-02T15:04:05Z",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04",
+		"2006-01-02",
 	}
+
+	var parsed time.Time
+	var err error
+	for _, f := range formats {
+		parsed, err = time.Parse(f, strings.TrimSpace(input))
+		if err == nil {
+			break
+		}
+	}
+
+	if err != nil {
+		return now.Add(defaultOffset).Format("2006-01-02T15:04:05+07:00")
+	}
+
+	parsedInLoc := parsed.In(loc)
+	// For appointment start time, HikCentral rejects times in the past
+	if defaultOffset <= 0 && parsedInLoc.Before(now.Add(-1*time.Minute)) {
+		parsedInLoc = now
+	}
+
+	return parsedInLoc.Format("2006-01-02T15:04:05+07:00")
+}
+
+// buildAppointmentV2Payload constructs the HikVisitorAppointmentV2Request payload
+func (a *Adapter) buildAppointmentV2Payload(appointRecordID string, payload *schema.HikCreatePersonPayload) *schema.HikVisitorAppointmentV2Request {
+	startTime := normalizeHikDateTime(payload.BeginTime, 0)
+	endTime := normalizeHikDateTime(payload.EndTime, 365*24*time.Hour)
 
 	givenName, familyName := splitName(payload.PersonName)
 
@@ -442,22 +498,28 @@ func (a *Adapter) buildAppointmentV2Payload(appointRecordID string, payload *sch
 }
 
 func (a *Adapter) setHeaders(req *http.Request, path string, body []byte) {
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
+	accept := "application/json"
+	contentType := "application/json"
+
+	req.Header.Set("Accept", accept)
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("userId", "admin")
 
 	if a.cfg.APIKey != "" {
 		req.Header.Set("x-ca-key", a.cfg.APIKey)
 		if a.cfg.Secret != "" {
-			signature := a.generateArtemisSignature(req.Method, path, a.cfg.Secret)
+			signature := a.generateArtemisSignature(req.Method, path, accept, contentType, a.cfg.Secret)
 			req.Header.Set("x-ca-signature", signature)
 		}
 	}
 }
 
-func (a *Adapter) generateArtemisSignature(method, path, secret string) string {
+func (a *Adapter) generateArtemisSignature(method, path, accept, contentType, secret string) string {
+	stringToSign := fmt.Sprintf("%s\n%s\n%s\n%s", strings.ToUpper(method), accept, contentType, path)
+	a.logDebug("StringToSign:\n%s", stringToSign)
+
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(method + "\n" + path))
+	mac.Write([]byte(stringToSign))
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 

@@ -1,0 +1,54 @@
+[
+  {
+    "appointRecordId": "APPT-001",
+    "personId": "550e8400-e29b-41d4-a716-446655440001",
+    "personCode": "P001",
+    "personName": "Somchai Jaidee",
+    "beginTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-12-31T23:59:59Z",
+    "vehicles": [
+      {
+        "plateNo": "1กก1234"
+      }
+    ],
+    "deviceNames": [
+      "Main Entrance Door 1",
+      "Building A Turnstile"
+    ],
+    "accessLevelIds": [
+      "1"
+    ],
+    "hasFaceImage": true,
+    "faceBase64": "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...mockBase64...",
+    "facesCount": 0,
+    "status": "ACTIVE"
+  },
+  {
+    "appointRecordId": "APPT-002",
+    "personId": "550e8400-e29b-41d4-a716-446655440002",
+    "personCode": "P002",
+    "personName": "Somchai Jaideeฟฟas",
+    "beginTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-12-31T23:59:59Z",
+    "vehicles": [
+      {
+        "plateNo": "1กก1234"
+      },
+      {
+        "plateNo": "2ขข5678"
+      }
+    ],
+    "deviceNames": [
+      "East Water Gate Barrier In",
+      "Pump Station Door 1"
+    ],
+    "accessLevelIds": [
+      "1",
+      "2"
+    ],
+    "hasFaceImage": true,
+    "faceBase64": "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...mockBase64...",
+    "facesCount": 0,
+    "status": "ACTIVE"
+  }
+]

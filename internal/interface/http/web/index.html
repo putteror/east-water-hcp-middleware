@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>East Water - VMS & HikCentral Gateway UI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Prompt', sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-sky-500/20">
+          <i class="fa-solid fa-water text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">East Water Gateway</h1>
+          <p class="text-xs text-slate-500">VMS & HikCentral Pro Integration Web Tester</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center space-x-3">
+        <div id="healthBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+          <span class="w-2 h-2 rounded-full bg-slate-400 animate-pulse"></span>
+          <span id="healthText">Checking HikCentral...</span>
+        </div>
+        <a href="/swagger/index.html" target="_blank" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white hover:bg-slate-700 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-book-open"></i>
+          <span>Swagger Docs</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column: Input Form (5 cols) -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-user-plus text-sky-600"></i>
+              <h2 class="text-base font-semibold text-slate-800">จัดการข้อมูลบุคคล (Person Form)</h2>
+            </div>
+            <button type="button" onclick="resetForm()" class="text-xs text-slate-400 hover:text-slate-600 transition flex items-center space-x-1">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>ล้างฟอร์ม</span>
+            </button>
+          </div>
+
+          <form id="personForm" onsubmit="event.preventDefault();" class="space-y-4 text-sm">
+            
+            <!-- Person Code & Name -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">
+                  Person Code <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <input type="text" id="personCode" required placeholder="เช่น EMP-001"
+                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+                  <button type="button" onclick="fetchPersonByCode()" title="ค้นหาคนนี้"
+                    class="absolute right-2 top-2 text-slate-400 hover:text-sky-600">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">
+                  ชื่อ-นามสกุล <span class="text-rose-500">*</span>
+                </label>
+                <input type="text" id="personName" required placeholder="เช่น สมชาย ใจดี"
+                  class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+              </div>
+            </div>
+
+            <!-- License Plates -->
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">
+                ป้ายทะเบียนรถ (คั่นด้วย comma ถ้ามีหลายคัน)
+              </label>
+              <input type="text" id="licensePlateTexts" placeholder="เช่น 1กก1234, 2ขข5678"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+            </div>
+
+            <!-- Device Names / Doors -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-600">
+                  ประตู / อุปกรณ์ที่อนุญาต (Device Names)
+                </label>
+                <span class="text-[10px] text-slate-400">เลือกด่วนด้านล่างได้</span>
+              </div>
+              <input type="text" id="deviceNames" placeholder="เช่น Main Entrance Door 1, Building A Turnstile"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition mb-2">
+              
+              <!-- Quick Door Tags -->
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="appendDoor('Main Entrance Door 1')" class="px-2 py-0.5 rounded text-[11px] bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 border border-slate-200 transition">
+                  + Main Entrance
+                </button>
+                <button type="button" onclick="appendDoor('Building A Turnstile')" class="px-2 py-0.5 rounded text-[11px] bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 border border-slate-200 transition">
+                  + Building A
+                </button>
+                <button type="button" onclick="appendDoor('East Water Gate Barrier In')" class="px-2 py-0.5 rounded text-[11px] bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 border border-slate-200 transition">
+                  + Gate Barrier In
+                </button>
+                <button type="button" onclick="appendDoor('Pump Station Door 1')" class="px-2 py-0.5 rounded text-[11px] bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 border border-slate-200 transition">
+                  + Pump Station
+                </button>
+              </div>
+            </div>
+
+            <!-- Access Level IDs -->
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">
+                HikCentral Access Level IDs (ถ้ามี)
+              </label>
+              <input type="text" id="accessLevelIds" placeholder="เช่น 1, 2"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+            </div>
+
+            <!-- Date Times -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-600">วันเวลาเริ่มต้น - สิ้นสุดสิทธิ์</label>
+                <button type="button" onclick="setDefaultDates()" class="text-[10px] text-sky-600 hover:underline">
+                  ตั้งค่าเริ่มต้น (วันนี้ -> 1 ปี)
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="datetime-local" id="startDateTime"
+                  class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+                <input type="datetime-local" id="endDateTime"
+                  class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition">
+              </div>
+            </div>
+
+            <!-- Face Image -->
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">รูปใบหน้า (Face Image)</label>
+              <div class="flex items-center space-x-3">
+                <div id="imagePreviewContainer" class="w-14 h-14 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                  <i id="imagePlaceholderIcon" class="fa-regular fa-image text-slate-400 text-lg"></i>
+                  <img id="imagePreview" class="w-full h-full object-cover hidden" alt="Preview">
+                </div>
+                <div class="flex-1">
+                  <input type="file" id="faceImageFileInput" accept="image/jpeg,image/png" onchange="handleImageUpload(event)"
+                    class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer">
+                  <button type="button" id="clearImageBtn" onclick="clearImage()" class="text-[11px] text-rose-500 hover:underline mt-1 hidden">
+                    ลบรูป
+                  </button>
+                </div>
+              </div>
+              <input type="hidden" id="faceImageBase64">
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+              <button type="button" onclick="submitUpsert()"
+                class="flex-1 py-2.5 px-4 rounded-xl font-medium bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white shadow-md shadow-sky-600/20 transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>Upsert Person</span>
+              </button>
+              
+              <button type="button" onclick="submitCreate()"
+                class="py-2.5 px-3.5 rounded-xl font-medium bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition flex items-center justify-center space-x-1.5" title="สร้างแบบเข้มงวด (ต้องยังไม่เคยมี)">
+                <i class="fa-solid fa-plus text-xs"></i>
+                <span>Strict Create</span>
+              </button>
+              
+              <button type="button" onclick="deleteCurrentPerson()"
+                class="py-2.5 px-3 rounded-xl font-medium bg-rose-50 hover:bg-rose-100 text-rose-600 transition flex items-center justify-center" title="ลบคนนี้">
+                <i class="fa-solid fa-trash-can text-sm"></i>
+              </button>
+            </div>
+
+          </form>
+        </div>
+      </div>
+
+      <!-- Right Column: Response & Existing People Table (7 cols) -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- API Response Inspector -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-terminal text-slate-500"></i>
+              <h3 class="text-sm font-semibold text-slate-800">ผลลัพธ์จาก API (Response Inspector)</h3>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span id="responseStatusBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+              <span id="responseTimeBadge" class="text-xs text-slate-400"></span>
+            </div>
+          </div>
+          
+          <pre id="responseOutput" class="custom-scrollbar bg-slate-900 text-slate-200 text-xs p-4 rounded-xl overflow-x-auto max-h-56 font-mono leading-relaxed">
+{
+  "message": "พร้อมทดสอบ กรุณากรอกข้อมูลแล้วกดปุ่ม Upsert หรือเลือกคนจากตารางด้านล่าง"
+}
+          </pre>
+        </div>
+
+        <!-- Registered People List -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-users text-sky-600"></i>
+              <h3 class="text-sm font-semibold text-slate-800">รายชื่อบุคคลในระบบ (People List)</h3>
+              <span id="peopleCountBadge" class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded-full">0</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button type="button" onclick="loadPeopleList()" class="px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center space-x-1">
+                <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                <span>รีเฟรช</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Table Container -->
+          <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left text-xs text-slate-600 border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                  <th class="py-2.5 px-3">Person Code</th>
+                  <th class="py-2.5 px-3">ชื่อ-นามสกุล</th>
+                  <th class="py-2.5 px-3">ทะเบียนรถ</th>
+                  <th class="py-2.5 px-3">ประตู / สิทธิ์</th>
+                  <th class="py-2.5 px-3 text-center">ใบหน้า</th>
+                  <th class="py-2.5 px-3 text-right">การจัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="peopleTableBody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="6" class="text-center py-8 text-slate-400">
+                    <i class="fa-solid fa-spinner fa-spin text-sky-500 text-lg mb-2"></i>
+                    <p>กำลังโหลดข้อมูล...</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // Initial setup on load
+    window.addEventListener('DOMContentLoaded', () => {
+      checkHealth();
+      loadPeopleList();
+      setDefaultDates();
+    });
+
+    // Check Health
+    async function checkHealth() {
+      const badge = document.getElementById('healthBadge');
+      const text = document.getElementById('healthText');
+      try {
+        const res = await fetch('/health');
+        const json = await res.json();
+        if (json.data && json.data.hikcentral === 'connected') {
+          badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+          text.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block mr-1"></span> HikCentral: Connected';
+        } else {
+          badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+          text.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block mr-1"></span> HikCentral: Unreachable / Mock';
+        }
+      } catch (e) {
+        badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+        text.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500 inline-block mr-1"></span> Gateway Offline';
+      }
+    }
+
+    // Set default dates: Today -> +1 Year
+    function setDefaultDates() {
+      const now = new Date(Date.now() + 5 * 60 * 1000); // Now + 5 mins
+      const nextYear = new Date(now.getTime());
+      nextYear.setFullYear(now.getFullYear() + 1);
+
+      const toISOStr = (d) => {
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+
+      document.getElementById('startDateTime').value = toISOStr(now);
+      document.getElementById('endDateTime').value = toISOStr(nextYear);
+    }
+
+    // Append door name helper
+    function appendDoor(name) {
+      const input = document.getElementById('deviceNames');
+      const current = input.value.trim();
+      if (!current) {
+        input.value = name;
+      } else {
+        const parts = current.split(',').map(s => s.trim());
+        if (!parts.includes(name)) {
+          parts.push(name);
+          input.value = parts.join(', ');
+        }
+      }
+    }
+
+    // Handle Image file upload to Base64
+    function handleImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const base64 = event.target.result;
+        document.getElementById('faceImageBase64').value = base64;
+        const img = document.getElementById('imagePreview');
+        img.src = base64;
+        img.classList.remove('hidden');
+        document.getElementById('imagePlaceholderIcon').classList.add('hidden');
+        document.getElementById('clearImageBtn').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage() {
+      document.getElementById('faceImageFileInput').value = '';
+      document.getElementById('faceImageBase64').value = '';
+      const img = document.getElementById('imagePreview');
+      img.src = '';
+      img.classList.add('hidden');
+      document.getElementById('imagePlaceholderIcon').classList.remove('hidden');
+      document.getElementById('clearImageBtn').classList.add('hidden');
+    }
+
+    // Build Payload from form
+    function getFormData() {
+      const personCode = document.getElementById('personCode').value.trim();
+      const personName = document.getElementById('personName').value.trim();
+      const plateStr = document.getElementById('licensePlateTexts').value.trim();
+      const doorStr = document.getElementById('deviceNames').value.trim();
+      const accessStr = document.getElementById('accessLevelIds').value.trim();
+      const startDateTime = document.getElementById('startDateTime').value;
+      const endDateTime = document.getElementById('endDateTime').value;
+      const faceImage = document.getElementById('faceImageBase64').value;
+
+      const payload = {
+        personCode,
+        personName,
+      };
+
+      if (plateStr) {
+        payload.licensePlateTexts = plateStr.split(',').map(s => s.trim()).filter(Boolean);
+      }
+      if (doorStr) {
+        payload.deviceNames = doorStr.split(',').map(s => s.trim()).filter(Boolean);
+      }
+      if (accessStr) {
+        payload.accessLevelIds = accessStr.split(',').map(s => s.trim()).filter(Boolean);
+      }
+      const formatDT = (val) => {
+        if (!val) return '';
+        if (val.length === 16) return val + ':00+07:00';
+        if (val.length === 19) return val + '+07:00';
+        return val;
+      };
+      if (startDateTime) {
+        payload.startDateTime = formatDT(startDateTime);
+      }
+      if (endDateTime) {
+        payload.endDateTime = formatDT(endDateTime);
+      }
+      if (faceImage) {
+        payload.faceImage = faceImage;
+      }
+
+      return payload;
+    }
+
+    // Submit Upsert
+    async function submitUpsert() {
+      const payload = getFormData();
+      if (!payload.personCode) {
+        alert('กรุณากรอก Person Code');
+        return;
+      }
+      await executeRequest('/api/people/upsert', 'POST', payload);
+      loadPeopleList();
+    }
+
+    // Submit Create
+    async function submitCreate() {
+      const payload = getFormData();
+      if (!payload.personCode || !payload.personName) {
+        alert('กรุณากรอก Person Code และ ชื่อ-นามสกุล');
+        return;
+      }
+      await executeRequest('/api/people', 'POST', payload);
+      loadPeopleList();
+    }
+
+    // Delete current person
+    async function deleteCurrentPerson() {
+      const code = document.getElementById('personCode').value.trim();
+      if (!code) {
+        alert('กรุณาระบุ Person Code ที่ต้องการลบ');
+        return;
+      }
+      if (!confirm(`ยืนยันการลบ ${code} หรือไม่?`)) return;
+
+      await executeRequest(`/api/people/${encodeURIComponent(code)}`, 'DELETE', null);
+      resetForm();
+      loadPeopleList();
+    }
+
+    // Fetch single person by code
+    async function fetchPersonByCode() {
+      const code = document.getElementById('personCode').value.trim();
+      if (!code) {
+        alert('กรุณากรอก Person Code ที่ต้องการค้นหา');
+        return;
+      }
+      const data = await executeRequest(`/api/people/${encodeURIComponent(code)}`, 'GET', null);
+      if (data && data.data) {
+        populateForm(data.data);
+      }
+    }
+
+    // Generic Request Executor with timing and inspector display
+    async function executeRequest(url, method, body) {
+      const startTime = performance.now();
+      const output = document.getElementById('responseOutput');
+      const statusBadge = document.getElementById('responseStatusBadge');
+      const timeBadge = document.getElementById('responseTimeBadge');
+
+      output.innerText = 'Sending request...';
+
+      try {
+        const opts = {
+          method,
+          headers: { 'Content-Type': 'application/json' }
+        };
+        if (body) {
+          opts.body = JSON.stringify(body);
+        }
+
+        const res = await fetch(url, opts);
+        const duration = Math.round(performance.now() - startTime);
+        const json = await res.json();
+
+        // Update inspector badges
+        statusBadge.classList.remove('hidden');
+        if (res.ok) {
+          statusBadge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+          statusBadge.innerText = `${res.status} OK`;
+        } else {
+          statusBadge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+          statusBadge.innerText = `${res.status} Error`;
+        }
+        timeBadge.innerText = `${duration}ms`;
+
+        output.innerText = JSON.stringify(json, null, 2);
+        return json;
+      } catch (err) {
+        const duration = Math.round(performance.now() - startTime);
+        statusBadge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+        statusBadge.innerText = 'Network Error';
+        timeBadge.innerText = `${duration}ms`;
+        output.innerText = JSON.stringify({ error: err.message }, null, 2);
+        return null;
+      }
+    }
+
+    // Load registered people list
+    async function loadPeopleList() {
+      const tbody = document.getElementById('peopleTableBody');
+      try {
+        const res = await fetch('/api/people?page=1&limit=50');
+        const json = await res.json();
+
+        if (json.data && Array.isArray(json.data)) {
+          document.getElementById('peopleCountBadge').innerText = json.data.length;
+          if (json.data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">ยังไม่มีข้อมูลบุคคลในระบบ</td></tr>`;
+            return;
+          }
+
+          tbody.innerHTML = json.data.map(p => {
+            const plates = (p.licensePlateTexts && p.licensePlateTexts.length > 0) 
+              ? p.licensePlateTexts.map(pl => `<span class="inline-block bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[10px] mr-1">${pl}</span>`).join('') 
+              : '<span class="text-slate-300">-</span>';
+
+            const devices = (p.deviceNames && p.deviceNames.length > 0) 
+              ? p.deviceNames.map(d => `<span class="inline-block bg-sky-50 text-sky-700 border border-sky-100 px-1.5 py-0.5 rounded text-[10px] mr-1">${d}</span>`).join('') 
+              : '<span class="text-slate-300">-</span>';
+
+            const faceBadge = p.hasFaceImage 
+              ? '<span class="text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded text-[10px]"><i class="fa-solid fa-check"></i> มีรูป</span>' 
+              : '<span class="text-slate-300 text-[10px]">ไม่มี</span>';
+
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-2.5 px-3 font-mono font-medium text-slate-900">${p.personCode}</td>
+                <td class="py-2.5 px-3 font-medium text-slate-800">${p.personName}</td>
+                <td class="py-2.5 px-3">${plates}</td>
+                <td class="py-2.5 px-3 max-w-xs truncate">${devices}</td>
+                <td class="py-2.5 px-3 text-center">${faceBadge}</td>
+                <td class="py-2.5 px-3 text-right space-x-1">
+                  <button type="button" onclick="selectPerson('${p.personCode}')" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-600 text-[11px] transition">
+                    <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                  </button>
+                  <button type="button" onclick="deletePersonDirect('${p.personCode}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] transition">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-500">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
+      }
+    }
+
+    // Select Person from table into form
+    async function selectPerson(code) {
+      document.getElementById('personCode').value = code;
+      await fetchPersonByCode();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Delete directly from table row
+    async function deletePersonDirect(code) {
+      if (!confirm(`ยืนยันการลบ ${code} หรือไม่?`)) return;
+      await executeRequest(`/api/people/${encodeURIComponent(code)}`, 'DELETE', null);
+      loadPeopleList();
+    }
+
+    // Populate form fields
+    function populateForm(p) {
+      document.getElementById('personCode').value = p.personCode || '';
+      document.getElementById('personName').value = p.personName || '';
+      document.getElementById('licensePlateTexts').value = (p.licensePlateTexts || []).join(', ');
+      document.getElementById('deviceNames').value = (p.deviceNames || []).join(', ');
+      document.getElementById('accessLevelIds').value = (p.accessLevelIds || []).join(', ');
+
+      const toISOStr = (dStr) => {
+        if (!dStr) return '';
+        const d = new Date(dStr);
+        if (isNaN(d.getTime())) return '';
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+
+      if (p.startDateTime) document.getElementById('startDateTime').value = toISOStr(p.startDateTime);
+      if (p.endDateTime) document.getElementById('endDateTime').value = toISOStr(p.endDateTime);
+
+      if (p.faceImage) {
+        let base64 = p.faceImage;
+        if (!base64.startsWith('data:image')) {
+          base64 = 'data:image/jpeg;base64,' + base64;
+        }
+        document.getElementById('faceImageBase64').value = base64;
+        const img = document.getElementById('imagePreview');
+        img.src = base64;
+        img.classList.remove('hidden');
+        document.getElementById('imagePlaceholderIcon').classList.add('hidden');
+        document.getElementById('clearImageBtn').classList.remove('hidden');
+      } else {
+        clearImage();
+      }
+    }
+
+    // Reset Form
+    function resetForm() {
+      document.getElementById('personCode').value = '';
+      document.getElementById('personName').value = '';
+      document.getElementById('licensePlateTexts').value = '';
+      document.getElementById('deviceNames').value = '';
+      document.getElementById('accessLevelIds').value = '';
+      clearImage();
+      setDefaultDates();
+    }
+  </script>
+</body>
+</html>

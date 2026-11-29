@@ -602,7 +602,7 @@ const docTemplate = `{
         },
         "/health": {
             "get": {
-                "description": "Checks service health and outbound 3rd-party connectivity",
+                "description": "Checks service health and outbound HikCentral connectivity",
                 "produces": [
                     "application/json"
                 ],

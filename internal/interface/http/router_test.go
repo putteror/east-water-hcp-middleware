@@ -3,10 +3,10 @@ package http
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"eastwater-backend/internal/adapter/hikcentral"
-	"eastwater-backend/internal/adapter/thirdparty"
 	"eastwater-backend/internal/config"
 	"eastwater-backend/internal/core/service"
 	"eastwater-backend/internal/interface/http/handler"
@@ -23,21 +23,16 @@ func TestRouter_SwaggerAndHealth(t *testing.T) {
 		},
 	}
 
-	thirdPartyAdapter := thirdparty.NewMockAdapter()
 	hikCentralAdapter := hikcentral.NewMockAdapter()
-
-	integrationSvc := service.NewIntegrationService(thirdPartyAdapter)
 	personSvc := service.NewPersonService(hikCentralAdapter)
 
-	integrationHdl := handler.NewIntegrationHandler(integrationSvc)
 	personHdl := handler.NewPersonHandler(personSvc)
-	healthHdl := handler.NewHealthHandler(integrationSvc)
+	healthHdl := handler.NewHealthHandler(hikCentralAdapter)
 
 	r := NewRouter(RouterDeps{
-		Config:             cfg,
-		IntegrationHandler: integrationHdl,
-		PersonHandler:      personHdl,
-		HealthHandler:      healthHdl,
+		Config:        cfg,
+		PersonHandler: personHdl,
+		HealthHandler: healthHdl,
 	})
 
 	t.Run("Swagger UI redirects or serves index.html", func(t *testing.T) {
@@ -51,14 +46,18 @@ func TestRouter_SwaggerAndHealth(t *testing.T) {
 		}
 	})
 
-	t.Run("Swagger doc.json is accessible", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
-		req.RequestURI = "/swagger/doc.json"
-		r.ServeHTTP(w, req)
+	t.Run("Embedded Web UI is served at / and /ui", func(t *testing.T) {
+		for _, path := range []string{"/", "/ui"} {
+			w := httptest.NewRecorder()
+			req, _ := http.NewRequest(http.MethodGet, path, nil)
+			r.ServeHTTP(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("expected status 200 for swagger doc.json, got %d", w.Code)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected status 200 for %s, got %d", path, w.Code)
+			}
+			if !strings.Contains(w.Body.String(), "East Water") {
+				t.Errorf("expected HTML body to contain 'East Water' for %s", path)
+			}
 		}
 	})
 }

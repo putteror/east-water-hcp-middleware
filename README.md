@@ -51,39 +51,40 @@
 │   │   │   ├── response.go          # SuccessResponse, GetDataListResponse, ErrorResponse
 │   │   │   └── errors.go            # ThirdPartyError, ErrBadRequest, ErrNotFound
 │   │   ├── port/                    # Outbound Port Interfaces (แทนที่ Repository)
-│   │   │   ├── hikcentral_port.go   # HikCentralPort interface (Get, Create, Delete people)
-│   │   │   └── third_party_port.go  # Telemetry ThirdPartyPort interface
+│   │   │   └── hikcentral_port.go   # HikCentralPort interface (Get, Create, Delete people)
 │   │   ├── schema/                  # DTO Isolation Layer
 │   │   │   ├── person_schema.go     # VMS Client DTOs (CreatePerson, DeletePeople, PersonResponse)
 │   │   │   ├── hikcentral_schema.go # HikCentral Pro target payload schemas
-│   │   │   ├── common_schema.go     # PaginationQuery, PaginationData, IDsRequest
-│   │   │   └── client_schema.go
+│   │   │   └── common_schema.go     # PaginationQuery, PaginationData, IDsRequest
 │   │   └── service/                 # Business Logic & DTO Mapping
 │   │       ├── person_service.go    # แปลง Form-Data & Face images -> HikCentral Format
-│   │       ├── person_service_test.go
-│   │       └── integration_service.go
+│   │       └── person_service_test.go
 │   ├── adapter/                     # Secondary Adapters สำหรับต่อภายนอก
-│   │   ├── hikcentral/              # HikCentral Pro Adapter
-│   │   │   ├── adapter.go           # HTTP REST / Artemis Signature Client
-│   │   │   └── mock_adapter.go      # Thread-safe In-Memory Mock Adapter
-│   │   └── thirdparty/              # Telemetry HTTP Adapter
+│   │   └── hikcentral/              # HikCentral Pro Adapter
+│   │       ├── adapter.go           # HTTP REST / Artemis Signature Client
+│   │       └── mock_adapter.go      # JSON File-Backed Mock Adapter
 │   └── interface/                   # Primary Delivery Layer
 │       └── http/
 │           ├── handler/
-│           │   ├── person_handler.go# Handles /api/v1/people (Get, Post multipart, Delete)
+│           │   ├── person_handler.go# Handles /api/people (Get, Post multipart, Delete)
 │           │   ├── person_handler_test.go
-│           │   ├── integration_handler.go
 │           │   └── health_handler.go
 │           ├── middleware/          # CORS, Request Logger, API Key Auth
 │           └── router.go            # ลงทะเบียน Routes
+├── deploy/
+│   ├── build-release.sh             # สคริปต์สร้างชุดไฟล์พร้อมติดตั้ง (Windows & Linux)
+│   ├── README.md                    # คู่มือการติดตั้งหน้างานแบบ Binary Service
+│   ├── linux/                       # สคริปต์และไฟล์ systemd สำหรับ Linux Server
+│   └── windows/                     # สคริปต์ติดตั้ง Windows Service (.bat)
 ├── docs/
 │   └── api/
-│       ├── people_vms_api.md        # รายละเอียด API สำหรับ VMS Software
-│       └── telemetry_api.md
+│       └── people_vms_api.md        # รายละเอียด API สำหรับ VMS Software
 ├── .env.example                     # ตัวอย่าง Environment Variables
 ├── .env                             # ค่า Config สำหรับ Local Development
+├── .dockerignore                    # ไฟล์ที่ยกเว้นไม่นำเข้า Docker build context
 ├── Dockerfile                       # Multi-stage Docker build
-├── Makefile                         # คำสั่ง build, run, test
+├── docker-compose.yml               # Docker Compose configuration
+├── Makefile                         # คำสั่ง build, package, run, test และ docker compose
 ├── go.mod
 └── go.sum
 ```
@@ -98,9 +99,34 @@
 go run cmd/app/main.go
 ```
 
-เมื่อรันสำเร็จ Server จะพร้อมทำงานที่ `http://localhost:8080`
+เมื่อรันสำเร็จ Server จะพร้อมทำงานที่ `http://localhost:8080` (หรือตาม `PORT` ที่ตั้งใน `.env`)
+- **หน้า Web UI สำหรับทดสอบ:** เปิดเข้า `http://localhost:8080/` หรือ `/ui` เพื่อทดลอง Upsert, Create, Delete และดูรายชื่อบุคคลพร้อม Response แบบเรียลไทม์
+- **หน้า Swagger API Docs:** เปิดเข้า `http://localhost:8080/swagger/index.html` เพื่อดูเอกสารและทดสอบ Endpoint ทั้งหมด
+> [!TIP]
+> ในโหมด Mock (`USE_MOCK_3RDPARTY=true`) ระบบจะอ่านและเขียนข้อมูลจำลองลงไฟล์ [`mock-data.json`](./mock-data.json) โดยอัตโนมัติ คุณสามารถเปิดดู แก้ไขค่า หรือเพิ่มข้อมูลคนด้วยมือในไฟล์นี้ได้ทันทีโดยไม่ต้อง Restart Server
 
-### 2. รัน Unit Tests
+### 2. สร้างชุดไฟล์ Binary สำหรับนำไปติดตั้งหน้างาน (Windows / Linux)
+```bash
+# สร้างชุดไฟล์พร้อมสคริปต์ติดตั้ง Service ลงในโฟลเดอร์ dist/windows และ dist/linux
+make package
+```
+ดูขั้นตอนการติดตั้งเป็น Service บนเครื่องเซิร์ฟเวอร์ได้ที่ [`deploy/README.md`](./deploy/README.md)
+
+### 3. รันด้วย Docker Compose
+```bash
+# Build และรัน Container แบบ Background
+docker compose up -d --build
+# หรือใช้คำสั่ง Make
+make docker-up
+
+# ดู Logs การทำงาน
+docker compose logs -f
+
+# หยุดและลบ Container
+docker compose down
+```
+
+### 4. รัน Unit Tests
 ```bash
 go test -v ./...
 ```

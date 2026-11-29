@@ -1,0 +1,37 @@
+services:
+  eastwater-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: eastwater-backend:latest
+    container_name: eastwater-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Bangkok
+      - APP_NAME=${APP_NAME:-eastwater-backend}
+      - APP_ENV=${APP_ENV:-development}
+      - PORT=${PORT:-8080}
+      - USE_MOCK_3RDPARTY=${USE_MOCK_3RDPARTY:-true}
+      - THIRD_PARTY_BASE_URL=${THIRD_PARTY_BASE_URL:-https://api.thirdparty.example.com}
+      - THIRD_PARTY_API_KEY=${THIRD_PARTY_API_KEY:-}
+      - THIRD_PARTY_SECRET=${THIRD_PARTY_SECRET:-}
+      - THIRD_PARTY_TIMEOUT_SECONDS=${THIRD_PARTY_TIMEOUT_SECONDS:-30}
+      - THIRD_PARTY_DEBUG=${THIRD_PARTY_DEBUG:-false}
+      - API_KEY=${API_KEY:-}
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:$${PORT:-8080}/ping || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - eastwater-network
+
+networks:
+  eastwater-network:
+    driver: bridge
+

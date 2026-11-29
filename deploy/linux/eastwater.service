@@ -1,0 +1,18 @@
+[Unit]
+Description=East Water VMS to HikCentral Integration Gateway
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/eastwater
+ExecStart=/opt/eastwater/eastwater-server-linux
+Restart=always
+RestartSec=5
+Environment=TZ=Asia/Bangkok
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

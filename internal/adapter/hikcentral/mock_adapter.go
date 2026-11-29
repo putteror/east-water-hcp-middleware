@@ -2,9 +2,15 @@ package hikcentral
 
 import (
 	"context"
+	"encoding/json"
+	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"eastwater-backend/internal/core/common"
 	"eastwater-backend/internal/core/port"
@@ -14,22 +20,80 @@ import (
 
 var _ port.HikCentralPort = (*MockAdapter)(nil)
 
-// MockAdapter provides thread-safe in-memory store simulating HikCentral Pro OpenAPI
+// MockAdapter provides JSON file-backed store simulating HikCentral Pro OpenAPI
 type MockAdapter struct {
-	mu     sync.RWMutex
-	people map[string]*schema.HikPersonItem // Keyed by PersonCode
+	mu       sync.RWMutex
+	filePath string
+	lastMod  time.Time
+	people   map[string]*schema.HikPersonItem // Keyed by PersonCode
 }
 
-// NewMockAdapter initializes a mock HikCentral Pro adapter with initial sample records
-func NewMockAdapter() *MockAdapter {
-	m := &MockAdapter{
-		people: make(map[string]*schema.HikPersonItem),
+// isRunningTests detects if current process is running under go test
+func isRunningTests() bool {
+	return flag.Lookup("test.v") != nil
+}
+
+// resolveMockFilePath searches for mock-data.json relative to the module root or env
+func resolveMockFilePath() string {
+	if p := os.Getenv("MOCK_DATA_PATH"); p != "" {
+		return p
 	}
 
-	// Seed with sample people
+	// In unit test runner without explicit MOCK_DATA_PATH, don't mutate mock-data.json
+	if isRunningTests() {
+		return ""
+	}
+
+	dir, err := os.Getwd()
+	if err == nil {
+		curr := dir
+		for {
+			target := filepath.Join(curr, "mock-data.json")
+			if _, err := os.Stat(target); err == nil {
+				return target
+			}
+			if _, err := os.Stat(filepath.Join(curr, "go.mod")); err == nil {
+				return filepath.Join(curr, "mock-data.json")
+			}
+			parent := filepath.Dir(curr)
+			if parent == curr {
+				break
+			}
+			curr = parent
+		}
+	}
+
+	return "mock-data.json"
+}
+
+// NewMockAdapter initializes a mock HikCentral Pro adapter backed by mock-data.json
+func NewMockAdapter() *MockAdapter {
+	filePath := resolveMockFilePath()
+	m := &MockAdapter{
+		filePath: filePath,
+		people:   make(map[string]*schema.HikPersonItem),
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.filePath != "" {
+		// If mock-data.json exists, load it; otherwise seed defaults and write to file
+		if err := m.loadFromFileLocked(); err != nil || len(m.people) == 0 {
+			m.seedDefaults()
+			_ = m.saveToFileLocked()
+		}
+	} else {
+		m.seedDefaults()
+	}
+
+	return m
+}
+
+func (m *MockAdapter) seedDefaults() {
 	m.people["P001"] = &schema.HikPersonItem{
 		AppointRecordID: "APPT-001",
-		PersonID:        uuid.New().String(),
+		PersonID:        "550e8400-e29b-41d4-a716-446655440001",
 		PersonCode:      "P001",
 		PersonName:      "Somchai Jaidee",
 		BeginTime:       "2026-01-01T00:00:00Z",
@@ -46,7 +110,7 @@ func NewMockAdapter() *MockAdapter {
 
 	m.people["P002"] = &schema.HikPersonItem{
 		AppointRecordID: "APPT-002",
-		PersonID:        uuid.New().String(),
+		PersonID:        "550e8400-e29b-41d4-a716-446655440002",
 		PersonCode:      "P002",
 		PersonName:      "Wichai Raksa",
 		BeginTime:       "2026-02-01T00:00:00Z",
@@ -60,16 +124,95 @@ func NewMockAdapter() *MockAdapter {
 		FaceBase64:     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...mockBase64P2...",
 		Status:         "ACTIVE",
 	}
+}
 
-	return m
+// loadFromFileLocked reads mock-data.json and updates in-memory map
+func (m *MockAdapter) loadFromFileLocked() error {
+	if m.filePath == "" {
+		return nil
+	}
+
+	fi, err := os.Stat(m.filePath)
+	if err != nil {
+		return err
+	}
+
+	// If file was not modified since last read, no need to re-parse
+	if fi.ModTime().Equal(m.lastMod) && len(m.people) > 0 {
+		return nil
+	}
+
+	bytes, err := os.ReadFile(m.filePath)
+	if err != nil {
+		return err
+	}
+
+	var list []*schema.HikPersonItem
+	if err := json.Unmarshal(bytes, &list); err != nil {
+		return err
+	}
+
+	newMap := make(map[string]*schema.HikPersonItem, len(list))
+	for _, item := range list {
+		if item.PersonCode != "" {
+			newMap[item.PersonCode] = item
+		}
+	}
+
+	m.people = newMap
+	m.lastMod = fi.ModTime()
+	return nil
+}
+
+// saveToFileLocked serializes people map to mock-data.json with indentation
+func (m *MockAdapter) saveToFileLocked() error {
+	if m.filePath == "" {
+		return nil
+	}
+
+	list := make([]*schema.HikPersonItem, 0, len(m.people))
+	for _, p := range m.people {
+		list = append(list, p)
+	}
+
+	// Sort by PersonCode for consistent JSON ordering
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].PersonCode < list[j].PersonCode
+	})
+
+	bytes, err := json.MarshalIndent(list, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	if err := os.WriteFile(m.filePath, bytes, 0644); err != nil {
+		return err
+	}
+
+	if fi, err := os.Stat(m.filePath); err == nil {
+		m.lastMod = fi.ModTime()
+	}
+	return nil
 }
 
 func (m *MockAdapter) GetPeople(ctx context.Context, query schema.PersonSearchQuery) ([]schema.HikPersonItem, int, error) {
+	m.mu.Lock()
+	_ = m.loadFromFileLocked()
+	m.mu.Unlock()
+
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	var matched []schema.HikPersonItem
-	for _, p := range m.people {
+	// Sort by PersonCode for stable pagination
+	keys := make([]string, 0, len(m.people))
+	for k := range m.people {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	for _, k := range keys {
+		p := m.people[k]
 		if query.PersonCode != "" && !strings.Contains(strings.ToLower(p.PersonCode), strings.ToLower(query.PersonCode)) {
 			continue
 		}
@@ -95,6 +238,10 @@ func (m *MockAdapter) GetPeople(ctx context.Context, query schema.PersonSearchQu
 }
 
 func (m *MockAdapter) GetPersonByCode(ctx context.Context, personCode string) (*schema.HikPersonItem, error) {
+	m.mu.Lock()
+	_ = m.loadFromFileLocked()
+	m.mu.Unlock()
+
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -108,6 +255,8 @@ func (m *MockAdapter) GetPersonByCode(ctx context.Context, personCode string) (*
 func (m *MockAdapter) CreatePerson(ctx context.Context, payload *schema.HikCreatePersonPayload) (*schema.HikPersonItem, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	_ = m.loadFromFileLocked()
 
 	if _, exists := m.people[payload.PersonCode]; exists {
 		return nil, fmt.Errorf("%w: personCode %s already exists in HikCentral", common.ErrAlreadyExists, payload.PersonCode)
@@ -130,12 +279,16 @@ func (m *MockAdapter) CreatePerson(ctx context.Context, payload *schema.HikCreat
 	}
 
 	m.people[payload.PersonCode] = item
+	_ = m.saveToFileLocked()
+
 	return item, nil
 }
 
 func (m *MockAdapter) UpdatePerson(ctx context.Context, payload *schema.HikCreatePersonPayload) (*schema.HikPersonItem, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	_ = m.loadFromFileLocked()
 
 	existing, exists := m.people[payload.PersonCode]
 	if !exists {
@@ -165,12 +318,15 @@ func (m *MockAdapter) UpdatePerson(ctx context.Context, payload *schema.HikCreat
 		existing.HasFaceImage = true
 	}
 
+	_ = m.saveToFileLocked()
 	return existing, nil
 }
 
 func (m *MockAdapter) UpsertPerson(ctx context.Context, payload *schema.HikCreatePersonPayload) (*schema.HikPersonItem, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	_ = m.loadFromFileLocked()
 
 	existing, exists := m.people[payload.PersonCode]
 	if exists {
@@ -201,6 +357,7 @@ func (m *MockAdapter) UpsertPerson(ctx context.Context, payload *schema.HikCreat
 			existing.FaceBase64 = faceStr
 			existing.HasFaceImage = true
 		}
+		_ = m.saveToFileLocked()
 		return existing, false, nil
 	}
 
@@ -224,12 +381,16 @@ func (m *MockAdapter) UpsertPerson(ctx context.Context, payload *schema.HikCreat
 	}
 
 	m.people[payload.PersonCode] = item
+	_ = m.saveToFileLocked()
+
 	return item, true, nil
 }
 
 func (m *MockAdapter) DeletePeople(ctx context.Context, personCodes []string) ([]string, []string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	_ = m.loadFromFileLocked()
 
 	var deleted []string
 	var failed []string
@@ -251,6 +412,7 @@ func (m *MockAdapter) DeletePeople(ctx context.Context, personCodes []string) ([
 		return nil, failed, fmt.Errorf("%w: none of the requested personCodes were found in HikCentral", common.ErrNotFound)
 	}
 
+	_ = m.saveToFileLocked()
 	return deleted, failed, nil
 }
 
