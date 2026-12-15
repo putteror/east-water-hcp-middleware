@@ -12,9 +12,10 @@ import (
 
 // RouterDeps holds all handlers required to initialize routes
 type RouterDeps struct {
-	Config        *config.Config
-	PersonHandler *handler.PersonHandler
-	HealthHandler *handler.HealthHandler
+	Config          *config.Config
+	PersonHandler   *handler.PersonHandler
+	HealthHandler   *handler.HealthHandler
+	SettingsHandler *handler.SettingsHandler
 }
 
 // NewRouter sets up Gin engine, global middlewares, and registers all API routes
@@ -46,22 +47,31 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 		g.PUT("/:personCode", deps.PersonHandler.UpdatePerson)          // Update person
 		g.POST("/upsert", deps.PersonHandler.UpsertPerson)              // Upsert person (POST)
 		g.PUT("/upsert", deps.PersonHandler.UpsertPerson)               // Upsert person (PUT)
-		g.DELETE("", deps.PersonHandler.DeletePeople)                   // Batch delete people by personCodes JSON
-		g.DELETE("/:personCode", deps.PersonHandler.DeletePersonByCode) // Delete single person by URL param
+		g.DELETE("", deps.PersonHandler.DeletePeople)                   // Batch delete/check-out people by personCodes JSON
+		g.DELETE("/:personCode", deps.PersonHandler.DeletePersonByCode) // Delete/check-out single person by URL param
+		g.POST("/remove", deps.PersonHandler.RemovePeople)              // Batch check-out / remove people
+		g.POST("/:personCode/remove", deps.PersonHandler.RemovePersonByCode) // Single check-out / remove person
 	}
 
-	// 1. Primary API route group: /api/people
+	// 1. Primary API route group: /api/people & /api/access-levels & /api/settings
 	api := r.Group("/api")
 	api.Use(middleware.APIKeyAuthMiddleware(deps.Config.Auth.APIKey))
 	{
 		registerPeopleRoutes(api.Group("/people"))
+		api.GET("/access-levels", deps.PersonHandler.GetAccessLevels)
+		if deps.SettingsHandler != nil {
+			api.GET("/settings", deps.SettingsHandler.GetSettings)
+			api.PUT("/settings", deps.SettingsHandler.UpdateSettings)
+			api.POST("/settings/test", deps.SettingsHandler.TestSettings)
+		}
 	}
 
-	// 2. Direct route group without /api prefix: /people (for VMS software calling root directly)
+	// 2. Direct route group without /api prefix: /people & /access-levels (for VMS software calling root directly)
 	rootGroup := r.Group("")
 	rootGroup.Use(middleware.APIKeyAuthMiddleware(deps.Config.Auth.APIKey))
 	{
 		registerPeopleRoutes(rootGroup.Group("/people"))
+		rootGroup.GET("/access-levels", deps.PersonHandler.GetAccessLevels)
 	}
 
 	return r

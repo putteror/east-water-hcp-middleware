@@ -9,24 +9,48 @@ definitions:
       success:
         type: boolean
     type: object
+  handler.SettingsPayload:
+    properties:
+      apiKey:
+        example: "45260141"
+        type: string
+      baseUrl:
+        example: https://100.105.252.61:443
+        type: string
+      configFile:
+        type: string
+      debug:
+        example: true
+        type: boolean
+      secret:
+        example: B7st8igiJnEcu66AOqXX
+        type: string
+      timeoutSeconds:
+        example: 30
+        type: integer
+      useMock:
+        example: false
+        type: boolean
+    required:
+    - baseUrl
+    type: object
   schema.CreatePersonRequest:
     properties:
       accessLevelIds:
         description: 'AccessLevelIDs: HikCentral Access Level IDs (Specify either
-          accessLevelIds OR deviceNames). Accepts array of strings or numbers (e.g.
-          ["1", "2"] or [1, 2])'
+          accessLevelIds OR accessLevelNames). Accepts array of strings or numbers
+          (e.g. ["1", "2"] or [1, 2])'
         example:
         - "1"
         - "2"
         items:
           type: string
         type: array
-      deviceNames:
-        description: 'DeviceNames: Doors/devices to grant access (Specify either deviceNames
-          OR accessLevelIds). Supports partial match (e.g. "Main Entrance")'
+      accessLevelNames:
+        description: 'AccessLevelNames: HikCentral Access Level Names (auto-mapped
+          to IDs via /privilege/group, e.g. ["test-ACCESS-LEVEL"])'
         example:
-        - Main Entrance
-        - Building A
+        - test-ACCESS-LEVEL
         items:
           type: string
         type: array
@@ -90,12 +114,6 @@ definitions:
         items:
           type: string
         type: array
-      deviceNames:
-        example:
-        - Main Entrance Door 1
-        items:
-          type: string
-        type: array
       endDateTime:
         example: "2026-12-31T23:59:59Z"
         type: string
@@ -149,13 +167,6 @@ definitions:
         description: '"created" or "updated"'
         example: created
         type: string
-      deviceNames:
-        example:
-        - Main Entrance Door 1
-        - Building A Turnstile
-        items:
-          type: string
-        type: array
       endDateTime:
         example: "2026-12-31T23:59:59Z"
         type: string
@@ -191,20 +202,19 @@ definitions:
     properties:
       accessLevelIds:
         description: 'AccessLevelIDs: HikCentral Access Level IDs (Specify either
-          accessLevelIds OR deviceNames). Accepts array of strings or numbers (e.g.
-          ["1", "2"] or [1, 2])'
+          accessLevelIds OR accessLevelNames). Accepts array of strings or numbers
+          (e.g. ["1", "2"] or [1, 2])'
         example:
         - "1"
         - "2"
         items:
           type: string
         type: array
-      deviceNames:
-        description: 'DeviceNames: Doors/devices to grant access (Specify either deviceNames
-          OR accessLevelIds). Supports partial match (e.g. "Main Entrance")'
+      accessLevelNames:
+        description: 'AccessLevelNames: HikCentral Access Level Names (auto-mapped
+          to IDs via /privilege/group, e.g. ["test-ACCESS-LEVEL"])'
         example:
-        - Main Entrance
-        - Building A
+        - test-ACCESS-LEVEL
         items:
           type: string
         type: array
@@ -242,14 +252,49 @@ info:
   title: East Water - VMS to HikCentral Integration Gateway API
   version: "1.0"
 paths:
+  /api/access-levels:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve paginated list of Access Levels (privilege groups) from
+        HikCentral Pro
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Items per page (default 20)
+        in: query
+        name: limit
+        type: integer
+      - description: 'Access level type: 1=Access Control, 2=Visitor (default 2)'
+        in: query
+        name: type
+        type: integer
+      - description: Filter by name, ID, or description
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List Access Levels from HikCentral Pro
+      tags:
+      - AccessLevels
   /api/people:
     delete:
       consumes:
       - application/json
-      description: Deletes one or more persons from HikCentral Pro using a list of
-        personCodes
+      description: Checks out (removes) one or more persons from HikCentral Pro via
+        POST /artemis/api/visitor/v1/visitor/out
       parameters:
-      - description: List of personCodes to delete
+      - description: List of personCodes to check out / remove
         in: body
         name: request
         required: true
@@ -277,7 +322,7 @@ paths:
             $ref: '#/definitions/common.APIResponse'
       security:
       - ApiKeyAuth: []
-      summary: Batch Delete People
+      summary: Batch Delete / Check-Out People
       tags:
       - People
     get:
@@ -339,9 +384,8 @@ paths:
       consumes:
       - application/json
       description: Registers a new visitor in HikCentral Pro with Base64 face image
-        and access permissions. To grant access, you can provide either `deviceNames`
-        (supports partial match) OR `accessLevelIds` (HikCentral access levels), or
-        both. Returns 409 if personCode exists.
+        and access permissions (`accessLevelIds` or `accessLevelNames`). Returns 409
+        if personCode exists.
       parameters:
       - description: Enable upsert mode
         in: query
@@ -384,9 +428,10 @@ paths:
       - People
   /api/people/{personCode}:
     delete:
-      description: Deletes a single person from HikCentral Pro by URL personCode
+      description: Checks out (removes) a single person from HikCentral Pro by URL
+        personCode
       parameters:
-      - description: Person Code to delete
+      - description: Person Code to check out / remove
         in: path
         name: personCode
         required: true
@@ -413,7 +458,7 @@ paths:
             $ref: '#/definitions/common.APIResponse'
       security:
       - ApiKeyAuth: []
-      summary: Delete Person by Code
+      summary: Delete / Check-Out Person by Code
       tags:
       - People
     get:
@@ -458,8 +503,8 @@ paths:
       consumes:
       - application/json
       description: Updates an existing visitor in HikCentral Pro using JSON payload
-        with optional Base64 faceImage and access permissions (specify either `deviceNames`
-        OR `accessLevelIds`). Returns 404 if not found.
+        with optional Base64 faceImage and access permissions (`accessLevelIds` or
+        `accessLevelNames`). Returns 404 if not found.
       parameters:
       - description: Person Code to update
         in: path
@@ -501,13 +546,94 @@ paths:
       summary: Update Person (Strict)
       tags:
       - People
+  /api/people/{personCode}/remove:
+    post:
+      description: Checks out a single checked-in visitor from HikCentral Pro (POST
+        /artemis/api/visitor/v1/visitor/out) and revokes their access levels
+      parameters:
+      - description: Person Code to check out / remove
+        in: path
+        name: personCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/schema.PersonDeleteResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Remove (Check-Out) Person by Code
+      tags:
+      - People
+  /api/people/remove:
+    post:
+      consumes:
+      - application/json
+      description: Checks out multiple checked-in visitors from HikCentral Pro (POST
+        /artemis/api/visitor/v1/visitor/out) and revokes their access levels
+      parameters:
+      - description: List of personCodes to check out / remove
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.DeletePeopleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/schema.PersonDeleteResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Remove (Check-Out) Multiple People
+      tags:
+      - People
   /api/people/upsert:
     post:
       consumes:
       - application/json
       description: Creates a new visitor if not exists, or updates the existing visitor
-        if personCode already exists. To grant access, you can provide either `deviceNames`
-        OR `accessLevelIds`, or both.
+        if personCode already exists. To grant access, provide `accessLevelIds` or
+        `accessLevelNames`.
       parameters:
       - description: Person Upsert JSON Payload
         in: body
@@ -553,8 +679,8 @@ paths:
       consumes:
       - application/json
       description: Creates a new visitor if not exists, or updates the existing visitor
-        if personCode already exists. To grant access, you can provide either `deviceNames`
-        OR `accessLevelIds`, or both.
+        if personCode already exists. To grant access, provide `accessLevelIds` or
+        `accessLevelNames`.
       parameters:
       - description: Person Upsert JSON Payload
         in: body
@@ -596,6 +722,87 @@ paths:
       summary: Upsert Person
       tags:
       - People
+  /api/settings:
+    get:
+      description: Read current HikCentral Pro connection settings from config.json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/handler.SettingsPayload'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get Runtime HikCentral Settings
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: Save HikCentral Pro connection settings to config.json and apply
+        immediately without restart
+      parameters:
+      - description: Updated settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.SettingsPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/handler.SettingsPayload'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Update Runtime HikCentral Settings
+      tags:
+      - Settings
+  /api/settings/test:
+    post:
+      consumes:
+      - application/json
+      description: Test connection to HikCentral Pro using provided settings (or current
+        saved settings)
+      parameters:
+      - description: Optional settings to test before saving
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/handler.SettingsPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/common.APIResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Test HikCentral Connection
+      tags:
+      - Settings
   /health:
     get:
       description: Checks service health and outbound HikCentral connectivity

@@ -1,0 +1,140 @@
+{{define "upsert_form"}}
+<section id="page-upsert" class="hidden space-y-6">
+  <div class="liquid-glass-modal rounded-3xl overflow-hidden">
+
+    <!-- Header -->
+    <div class="px-7 py-5 border-b border-slate-200/70 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-sky-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/50">
+          <i class="fa-solid fa-user-check"></i>
+        </div>
+        <div>
+          <h2 id="upsertPageTitle" class="text-base font-bold text-slate-900 dark:text-white">เพิ่มข้อมูลบุคคล (Check-In)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">ลงทะเบียนผู้มาติดต่อและกำหนดสิทธิ์เข้า-ออก HikCentral Pro</p>
+        </div>
+      </div>
+      <button type="button" onclick="resetForm()" class="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-300 bg-white/70 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 hover:text-blue-600 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-rotate-left"></i>
+        <span>ล้างฟอร์ม</span>
+      </button>
+    </div>
+
+    <!-- Form Body -->
+    <div class="p-7 space-y-6">
+
+      <!-- SECTION 1: ข้อมูลบุคคล & ช่วงเวลา -->
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Person Code <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="personCode" placeholder="เช่น EMP001 หรือ 123456"
+              class="w-full px-4 py-2.5 text-sm bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              ชื่อ-นามสกุล <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="personName" placeholder="เช่น สมชาย ใจดี"
+              class="w-full px-4 py-2.5 text-sm bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">ช่วงเวลาอนุญาตเข้าพื้นที่</label>
+            <button type="button" onclick="setDefaultDates()" class="text-xs text-blue-600 dark:text-sky-400 hover:underline font-medium">
+              ตั้งค่าเริ่มต้น (ตอนนี้ &rarr; วันนี้ 23:59)
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <input type="datetime-local" id="startDateTime"
+              class="w-full px-3.5 py-2.5 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+            <input type="datetime-local" id="endDateTime"
+              class="w-full px-3.5 py-2.5 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: ใบหน้า & ป้ายทะเบียน -->
+      <div class="pt-5 border-t border-slate-200/70 dark:border-slate-700/60 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            รูปถ่ายใบหน้า (Face Recognition)
+          </label>
+          <label for="faceImageFileInput" class="flex items-center space-x-4 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/40 hover:border-blue-400 transition cursor-pointer">
+            <div class="w-16 h-16 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 flex flex-col items-center justify-center shrink-0 overflow-hidden">
+              <div id="cardFacePlaceholder" class="flex flex-col items-center text-slate-400">
+                <i class="fa-regular fa-face-smile text-xl"></i>
+                <span class="text-[8px] font-bold tracking-wider uppercase mt-0.5">UPLOAD</span>
+              </div>
+              <img id="cardFacePreview" class="w-full h-full object-cover hidden" alt="Face Preview">
+            </div>
+            <div class="flex-1 min-w-0">
+              <div id="faceStatusPill" class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mb-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                <span>ยังไม่ลงทะเบียนใบหน้า</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">คลิกเพื่ออัปโหลดภาพ (.jpg / .png)</p>
+              <button type="button" id="clearImageBtn" onclick="event.preventDefault(); clearImage();" class="mt-1 text-xs text-rose-500 hover:underline hidden">
+                <i class="fa-solid fa-trash-can mr-1"></i>ลบรูปภาพนี้
+              </button>
+            </div>
+          </label>
+          <input type="file" id="faceImageFileInput" accept="image/jpeg,image/png" onchange="handleImageUpload(event)" class="hidden">
+          <input type="hidden" id="faceImageBase64">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">ป้ายทะเบียนรถ</label>
+          <input type="text" id="plateTagInput" onkeydown="handlePlateKeydown(event)" placeholder="พิมพ์ป้ายทะเบียนแล้วกด Enter... (เช่น 1กก1234)"
+            class="w-full px-4 py-2.5 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          <div id="plateTagsContainer" class="flex flex-wrap gap-2 mt-2"></div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: สิทธิ์การเข้าถึง (Access Level) -->
+      <div class="pt-5 border-t border-slate-200/70 dark:border-slate-700/60">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Access Level Names (แปลงเป็น ID อัตโนมัติ)
+            </label>
+            <input type="text" id="accessLevelNames" placeholder="เช่น test-ACCESS-LEVEL"
+              class="w-full px-4 py-2.5 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              HikCentral Access Level IDs
+            </label>
+            <input type="text" id="accessLevelIds" placeholder="เช่น 1"
+              class="w-full px-4 py-2.5 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Buttons -->
+    <div class="px-7 py-4 border-t border-slate-200/70 dark:border-slate-700/60 bg-slate-50/40 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-3">
+      <button type="button" id="upsertDeleteBtn" onclick="deleteCurrentPerson()" class="hidden px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+        <i class="fa-solid fa-right-from-bracket mr-1"></i> Remove (Check-Out)
+      </button>
+      <div class="flex items-center space-x-2.5 ml-auto">
+        <button type="button" onclick="switchPage('list')"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition">
+          กลับหน้ารายชื่อ
+        </button>
+        <button type="button" onclick="submitCreate()"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition">
+          Strict Create
+        </button>
+        <button type="button" onclick="submitUpsert()"
+          class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 transition">
+          Save Changes (Upsert)
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}

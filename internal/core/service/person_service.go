@@ -49,7 +49,6 @@ func (s *PersonService) GetPeople(ctx context.Context, query schema.PersonSearch
 			PersonCode:        item.PersonCode,
 			PersonName:        item.PersonName,
 			LicensePlateTexts: plates,
-			DeviceNames:       item.DeviceNames,
 			AccessLevelIDs:    item.AccessLevelIDs,
 			StartDateTime:     item.BeginTime,
 			EndDateTime:       item.EndTime,
@@ -98,7 +97,6 @@ func (s *PersonService) GetPersonByCode(ctx context.Context, personCode string) 
 		PersonCode:        item.PersonCode,
 		PersonName:        item.PersonName,
 		LicensePlateTexts: plates,
-		DeviceNames:       item.DeviceNames,
 		AccessLevelIDs:    item.AccessLevelIDs,
 		StartDateTime:     item.BeginTime,
 		EndDateTime:       item.EndTime,
@@ -130,8 +128,10 @@ func (s *PersonService) CreatePerson(ctx context.Context, req *schema.CreatePers
 		vehicles = append(vehicles, schema.HikVehicleData{PlateNo: plate})
 	}
 
-	deviceNames := schema.MatchDeviceNames(req.GetDeviceNames(), nil)
-	accessLevelIDs := req.GetAccessLevelIDs()
+	accessLevelIDs, err := s.resolveAccessLevelIDs(ctx, req.GetAccessLevelIDs(), req.GetAccessLevelNames())
+	if err != nil {
+		return nil, err
+	}
 
 	hikPayload := &schema.HikCreatePersonPayload{
 		PersonCode:     req.PersonCode,
@@ -139,7 +139,6 @@ func (s *PersonService) CreatePerson(ctx context.Context, req *schema.CreatePers
 		BeginTime:      req.StartDateTime,
 		EndTime:        req.EndDateTime,
 		Vehicles:       vehicles,
-		DeviceNames:    deviceNames,
 		AccessLevelIDs: accessLevelIDs,
 		FaceBase64:     faceBase64,
 	}
@@ -154,11 +153,6 @@ func (s *PersonService) CreatePerson(ctx context.Context, req *schema.CreatePers
 		resultFace = faceBase64
 	}
 
-	resultDevices := result.DeviceNames
-	if len(resultDevices) == 0 && len(deviceNames) > 0 {
-		resultDevices = deviceNames
-	}
-
 	resultAccessLevels := result.AccessLevelIDs
 	if len(resultAccessLevels) == 0 && len(accessLevelIDs) > 0 {
 		resultAccessLevels = accessLevelIDs
@@ -169,7 +163,6 @@ func (s *PersonService) CreatePerson(ctx context.Context, req *schema.CreatePers
 		PersonCode:        result.PersonCode,
 		PersonName:        result.PersonName,
 		LicensePlateTexts: plateTexts,
-		DeviceNames:       resultDevices,
 		AccessLevelIDs:    resultAccessLevels,
 		StartDateTime:     result.BeginTime,
 		EndDateTime:       result.EndTime,
@@ -201,11 +194,10 @@ func (s *PersonService) UpdatePerson(ctx context.Context, personCode string, req
 		vehicles = append(vehicles, schema.HikVehicleData{PlateNo: plate})
 	}
 
-	var deviceNames []string
-	if rawDevices := req.GetDeviceNames(); len(rawDevices) > 0 {
-		deviceNames = schema.MatchDeviceNames(rawDevices, nil)
+	accessLevelIDs, err := s.resolveAccessLevelIDs(ctx, req.GetAccessLevelIDs(), req.GetAccessLevelNames())
+	if err != nil {
+		return nil, err
 	}
-	accessLevelIDs := req.GetAccessLevelIDs()
 
 	hikPayload := &schema.HikCreatePersonPayload{
 		PersonCode:     personCode,
@@ -213,7 +205,6 @@ func (s *PersonService) UpdatePerson(ctx context.Context, personCode string, req
 		BeginTime:      req.StartDateTime,
 		EndTime:        req.EndDateTime,
 		Vehicles:       vehicles,
-		DeviceNames:    deviceNames,
 		AccessLevelIDs: accessLevelIDs,
 		FaceBase64:     faceBase64,
 	}
@@ -228,11 +219,6 @@ func (s *PersonService) UpdatePerson(ctx context.Context, personCode string, req
 		resultFace = faceBase64
 	}
 
-	resultDevices := result.DeviceNames
-	if len(resultDevices) == 0 && len(deviceNames) > 0 {
-		resultDevices = deviceNames
-	}
-
 	resultAccessLevels := result.AccessLevelIDs
 	if len(resultAccessLevels) == 0 && len(accessLevelIDs) > 0 {
 		resultAccessLevels = accessLevelIDs
@@ -243,7 +229,6 @@ func (s *PersonService) UpdatePerson(ctx context.Context, personCode string, req
 		PersonCode:        result.PersonCode,
 		PersonName:        result.PersonName,
 		LicensePlateTexts: plateTexts,
-		DeviceNames:       resultDevices,
 		AccessLevelIDs:    resultAccessLevels,
 		StartDateTime:     result.BeginTime,
 		EndDateTime:       result.EndTime,
@@ -275,8 +260,10 @@ func (s *PersonService) UpsertPerson(ctx context.Context, req *schema.CreatePers
 		vehicles = append(vehicles, schema.HikVehicleData{PlateNo: plate})
 	}
 
-	deviceNames := schema.MatchDeviceNames(req.GetDeviceNames(), nil)
-	accessLevelIDs := req.GetAccessLevelIDs()
+	accessLevelIDs, err := s.resolveAccessLevelIDs(ctx, req.GetAccessLevelIDs(), req.GetAccessLevelNames())
+	if err != nil {
+		return nil, err
+	}
 
 	hikPayload := &schema.HikCreatePersonPayload{
 		PersonCode:     req.PersonCode,
@@ -284,7 +271,6 @@ func (s *PersonService) UpsertPerson(ctx context.Context, req *schema.CreatePers
 		BeginTime:      req.StartDateTime,
 		EndTime:        req.EndDateTime,
 		Vehicles:       vehicles,
-		DeviceNames:    deviceNames,
 		AccessLevelIDs: accessLevelIDs,
 		FaceBase64:     faceBase64,
 	}
@@ -304,11 +290,6 @@ func (s *PersonService) UpsertPerson(ctx context.Context, req *schema.CreatePers
 		resultFace = faceBase64
 	}
 
-	resultDevices := result.DeviceNames
-	if len(resultDevices) == 0 && len(deviceNames) > 0 {
-		resultDevices = deviceNames
-	}
-
 	resultAccessLevels := result.AccessLevelIDs
 	if len(resultAccessLevels) == 0 && len(accessLevelIDs) > 0 {
 		resultAccessLevels = accessLevelIDs
@@ -319,7 +300,6 @@ func (s *PersonService) UpsertPerson(ctx context.Context, req *schema.CreatePers
 		PersonCode:        result.PersonCode,
 		PersonName:        result.PersonName,
 		LicensePlateTexts: plateTexts,
-		DeviceNames:       resultDevices,
 		AccessLevelIDs:    resultAccessLevels,
 		StartDateTime:     result.BeginTime,
 		EndDateTime:       result.EndTime,
@@ -366,6 +346,108 @@ func (s *PersonService) processFaceImage(fileHeader *multipart.FileHeader) (stri
 	}
 
 	return base64.StdEncoding.EncodeToString(fileBytes), nil
+}
+
+// GetAccessLevels retrieves access levels from HikCentral Pro with pagination.
+func (s *PersonService) GetAccessLevels(ctx context.Context, query schema.AccessLevelSearchQuery) ([]schema.AccessLevelInfo, *schema.PaginationData, error) {
+	query.SetDefaults()
+
+	items, total, err := s.hikPort.GetAccessLevels(ctx, query)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	totalPages := 0
+	if query.Limit > 0 {
+		totalPages = int(math.Ceil(float64(total) / float64(query.Limit)))
+	}
+
+	pageData := &schema.PaginationData{
+		CurrentPage: query.Page,
+		Limit:       query.Limit,
+		TotalPages:  totalPages,
+		TotalRows:   total,
+	}
+
+	return items, pageData, nil
+}
+
+// resolveAccessLevelIDs merges explicit IDs with IDs resolved from Access Level names via HikCentral Pro.
+func (s *PersonService) resolveAccessLevelIDs(ctx context.Context, explicitIDs, names []string) ([]string, error) {
+	seen := make(map[string]struct{})
+	var resolved []string
+	addID := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			return
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			resolved = append(resolved, id)
+		}
+	}
+
+	for _, id := range explicitIDs {
+		addID(id)
+	}
+
+	if len(names) == 0 {
+		return resolved, nil
+	}
+
+	// Fetch Visitor Access Levels (type=2) first, and fallback to Access Control (type=1) if needed.
+	levels, _, err := s.hikPort.GetAccessLevels(ctx, schema.AccessLevelSearchQuery{
+		PaginationQuery: schema.PaginationQuery{Page: 1, Limit: 500},
+		Type:            2,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	findIDByName := func(list []schema.AccessLevelInfo, target string) (string, bool) {
+		targetTrimmed := strings.TrimSpace(target)
+		for _, item := range list {
+			if strings.EqualFold(strings.TrimSpace(item.PrivilegeGroupName), targetTrimmed) {
+				return item.PrivilegeGroupID, true
+			}
+		}
+		return "", false
+	}
+
+	var acLevels []schema.AccessLevelInfo
+	acLoaded := false
+	var notFound []string
+
+	for _, name := range names {
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" {
+			continue
+		}
+		if id, ok := findIDByName(levels, trimmed); ok {
+			addID(id)
+			continue
+		}
+		if !acLoaded {
+			acLoaded = true
+			if fetched, _, acErr := s.hikPort.GetAccessLevels(ctx, schema.AccessLevelSearchQuery{
+				PaginationQuery: schema.PaginationQuery{Page: 1, Limit: 500},
+				Type:            1,
+			}); acErr == nil {
+				acLevels = fetched
+			}
+		}
+		if id, ok := findIDByName(acLevels, trimmed); ok {
+			addID(id)
+			continue
+		}
+		notFound = append(notFound, trimmed)
+	}
+
+	if len(notFound) > 0 {
+		return nil, fmt.Errorf("%w: access level name not found in list: %s", common.ErrBadRequest, strings.Join(notFound, ", "))
+	}
+
+	return resolved, nil
 }
 
 // cleanBase64 strips data URI prefix (e.g. data:image/jpeg;base64,) if provided

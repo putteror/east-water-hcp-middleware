@@ -71,7 +71,7 @@ func TestPersonHandler_CreatePerson_JSON(t *testing.T) {
 			PersonName:        "Kittisak S.",
 			PersonCode:        "P777",
 			LicensePlateTexts: []string{"5กก7777"},
-			DeviceNames:       []string{"Main Entrance"},
+			AccessLevelIDs:    schema.FlexStringSlice{"1"},
 			StartDateTime:     "2026-06-01T00:00:00Z",
 			EndDateTime:       "2026-12-31T23:59:59Z",
 			FaceImage:         "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...sampleBase64...",
@@ -92,9 +92,9 @@ func TestPersonHandler_CreatePerson_JSON(t *testing.T) {
 			Data    struct {
 				PersonCode   string   `json:"personCode"`
 				HasFaceImage bool     `json:"hasFaceImage"`
-				FaceImage    string   `json:"faceImage"`
-				DeviceNames  []string `json:"deviceNames"`
-				Action       string   `json:"action"`
+				FaceImage      string   `json:"faceImage"`
+				AccessLevelIDs []string `json:"accessLevelIds"`
+				Action         string   `json:"action"`
 			} `json:"data"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
@@ -109,8 +109,8 @@ func TestPersonHandler_CreatePerson_JSON(t *testing.T) {
 		if resp.Data.Action != "created" {
 			t.Errorf("expected action created, got %s", resp.Data.Action)
 		}
-		if len(resp.Data.DeviceNames) == 0 {
-			t.Errorf("expected non-empty deviceNames, got %v", resp.Data.DeviceNames)
+		if len(resp.Data.AccessLevelIDs) == 0 {
+			t.Errorf("expected non-empty accessLevelIds, got %v", resp.Data.AccessLevelIDs)
 		}
 
 		// Ensure hikCentralPersonId is NOT in the JSON response

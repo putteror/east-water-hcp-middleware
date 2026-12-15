@@ -1,0 +1,91 @@
+{{define "access_levels"}}
+<!-- PAGE: ACCESS LEVEL LIST -->
+<section id="page-access-levels" class="hidden">
+  <div class="glass-card rounded-3xl overflow-hidden">
+    <div class="px-6 py-5 border-b border-slate-200/70 dark:border-slate-700/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-100 dark:border-sky-800/50">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">รายการ Access Level</h2>
+            <span id="accessLevelCountBadge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300">0</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">ดึงข้อมูลสิทธิ์จาก HikCentral Pro (POST /artemis/api/acs/v1/privilege/group)</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="accessLevelTypeSelect" onchange="alCurrentPage = 1; loadAccessLevels();"
+          class="px-3 py-2 text-xs font-medium bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+          <option value="2" selected>Visitor (Type 2)</option>
+          <option value="1">Access Control (Type 1)</option>
+        </select>
+
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input type="text" id="accessLevelSearchInput" onkeydown="if(event.key==='Enter'){alCurrentPage=1; loadAccessLevels();}"
+            placeholder="ค้นหาชื่อ หรือ ID..."
+            class="pl-8 pr-3 py-2 text-xs bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl w-44 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+        </div>
+
+        <button type="button" onclick="loadAccessLevels()"
+          class="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span>รีเฟรช</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-200/70 dark:border-slate-700/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-900/30">
+            <th class="py-3.5 px-6">ID</th>
+            <th class="py-3.5 px-4">ชื่อ Access Level</th>
+            <th class="py-3.5 px-4">ช่วงเวลา (Schedule)</th>
+            <th class="py-3.5 px-4">ประตู / อุปกรณ์ (Elements)</th>
+            <th class="py-3.5 px-4 text-center">Default</th>
+            <th class="py-3.5 px-6 text-right">ใช้งาน</th>
+          </tr>
+        </thead>
+        <tbody id="accessLevelsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs">
+          <tr>
+            <td colspan="6" class="text-center py-12 text-slate-400">
+              <i class="fa-solid fa-shield-halved text-lg mb-2 block opacity-50"></i>
+              คลิกเมนู Access Levels เพื่อโหลดข้อมูล
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Bar -->
+    <div class="px-6 py-3.5 border-t border-slate-200/70 dark:border-slate-700/60 bg-slate-50/40 dark:bg-slate-900/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+      <div class="flex items-center space-x-2">
+        <span>แสดง</span>
+        <select id="alPageSizeSelect" onchange="changeAccessLevelPageSize()" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+        <span>รายการต่อหน้า | ทั้งหมด <strong id="alTotalRowsText" class="text-slate-700 dark:text-slate-200">0</strong> รายการ</span>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button type="button" id="alPrevPageBtn" onclick="changeAccessLevelPage(-1)" disabled
+          class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          <i class="fa-solid fa-chevron-left text-[10px]"></i> ก่อนหน้า
+        </button>
+        <span class="px-2">หน้า <strong id="alCurrentPageText" class="text-slate-700 dark:text-slate-200">1</strong> / <span id="alTotalPagesText">1</span></span>
+        <button type="button" id="alNextPageBtn" onclick="changeAccessLevelPage(1)" disabled
+          class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          ถัดไป <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}

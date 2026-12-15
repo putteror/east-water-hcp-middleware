@@ -23,6 +23,60 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/access-levels": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve paginated list of Access Levels (privilege groups) from HikCentral Pro",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AccessLevels"
+                ],
+                "summary": "List Access Levels from HikCentral Pro",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Items per page (default 20)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Access level type: 1=Access Control, 2=Visitor (default 2)",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by name, ID, or description",
+                        "name": "search",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/people": {
             "get": {
                 "security": [
@@ -117,7 +171,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Registers a new visitor in HikCentral Pro with Base64 face image and access permissions. To grant access, you can provide either ` + "`" + `deviceNames` + "`" + ` (supports partial match) OR ` + "`" + `accessLevelIds` + "`" + ` (HikCentral access levels), or both. Returns 409 if personCode exists.",
+                "description": "Registers a new visitor in HikCentral Pro with Base64 face image and access permissions (` + "`" + `accessLevelIds` + "`" + ` or ` + "`" + `accessLevelNames` + "`" + `). Returns 409 if personCode exists.",
                 "consumes": [
                     "application/json"
                 ],
@@ -190,7 +244,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Deletes one or more persons from HikCentral Pro using a list of personCodes",
+                "description": "Checks out (removes) one or more persons from HikCentral Pro via POST /artemis/api/visitor/v1/visitor/out",
                 "consumes": [
                     "application/json"
                 ],
@@ -200,10 +254,10 @@ const docTemplate = `{
                 "tags": [
                     "People"
                 ],
-                "summary": "Batch Delete People",
+                "summary": "Batch Delete / Check-Out People",
                 "parameters": [
                     {
-                        "description": "List of personCodes to delete",
+                        "description": "List of personCodes to check out / remove",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -246,6 +300,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/people/remove": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Checks out multiple checked-in visitors from HikCentral Pro (POST /artemis/api/visitor/v1/visitor/out) and revokes their access levels",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "People"
+                ],
+                "summary": "Remove (Check-Out) Multiple People",
+                "parameters": [
+                    {
+                        "description": "List of personCodes to check out / remove",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.DeletePeopleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/schema.PersonDeleteResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/people/upsert": {
             "put": {
                 "security": [
@@ -253,7 +376,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new visitor if not exists, or updates the existing visitor if personCode already exists. To grant access, you can provide either ` + "`" + `deviceNames` + "`" + ` OR ` + "`" + `accessLevelIds` + "`" + `, or both.",
+                "description": "Creates a new visitor if not exists, or updates the existing visitor if personCode already exists. To grant access, provide ` + "`" + `accessLevelIds` + "`" + ` or ` + "`" + `accessLevelNames` + "`" + `.",
                 "consumes": [
                     "application/json"
                 ],
@@ -332,7 +455,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new visitor if not exists, or updates the existing visitor if personCode already exists. To grant access, you can provide either ` + "`" + `deviceNames` + "`" + ` OR ` + "`" + `accessLevelIds` + "`" + `, or both.",
+                "description": "Creates a new visitor if not exists, or updates the existing visitor if personCode already exists. To grant access, provide ` + "`" + `accessLevelIds` + "`" + ` or ` + "`" + `accessLevelNames` + "`" + `.",
                 "consumes": [
                     "application/json"
                 ],
@@ -475,7 +598,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Updates an existing visitor in HikCentral Pro using JSON payload with optional Base64 faceImage and access permissions (specify either ` + "`" + `deviceNames` + "`" + ` OR ` + "`" + `accessLevelIds` + "`" + `). Returns 404 if not found.",
+                "description": "Updates an existing visitor in HikCentral Pro using JSON payload with optional Base64 faceImage and access permissions (` + "`" + `accessLevelIds` + "`" + ` or ` + "`" + `accessLevelNames` + "`" + `). Returns 404 if not found.",
                 "consumes": [
                     "application/json"
                 ],
@@ -549,18 +672,18 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Deletes a single person from HikCentral Pro by URL personCode",
+                "description": "Checks out (removes) a single person from HikCentral Pro by URL personCode",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "People"
                 ],
-                "summary": "Delete Person by Code",
+                "summary": "Delete / Check-Out Person by Code",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Person Code to delete",
+                        "description": "Person Code to check out / remove",
                         "name": "personCode",
                         "in": "path",
                         "required": true
@@ -593,6 +716,206 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/people/{personCode}/remove": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Checks out a single checked-in visitor from HikCentral Pro (POST /artemis/api/visitor/v1/visitor/out) and revokes their access levels",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "People"
+                ],
+                "summary": "Remove (Check-Out) Person by Code",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Person Code to check out / remove",
+                        "name": "personCode",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/schema.PersonDeleteResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/settings": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Read current HikCentral Pro connection settings from config.json",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Get Runtime HikCentral Settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/handler.SettingsPayload"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Save HikCentral Pro connection settings to config.json and apply immediately without restart",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Update Runtime HikCentral Settings",
+                "parameters": [
+                    {
+                        "description": "Updated settings",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.SettingsPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/handler.SettingsPayload"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/settings/test": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Test connection to HikCentral Pro using provided settings (or current saved settings)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Test HikCentral Connection",
+                "parameters": [
+                    {
+                        "description": "Optional settings to test before saving",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/handler.SettingsPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/common.APIResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
                         "schema": {
                             "$ref": "#/definitions/common.APIResponse"
                         }
@@ -658,6 +981,41 @@ const docTemplate = `{
                 }
             }
         },
+        "handler.SettingsPayload": {
+            "type": "object",
+            "required": [
+                "baseUrl"
+            ],
+            "properties": {
+                "apiKey": {
+                    "type": "string",
+                    "example": "45260141"
+                },
+                "baseUrl": {
+                    "type": "string",
+                    "example": "https://100.105.252.61:443"
+                },
+                "configFile": {
+                    "type": "string"
+                },
+                "debug": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "B7st8igiJnEcu66AOqXX"
+                },
+                "timeoutSeconds": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "useMock": {
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
         "schema.CreatePersonRequest": {
             "type": "object",
             "required": [
@@ -666,7 +1024,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "accessLevelIds": {
-                    "description": "AccessLevelIDs: HikCentral Access Level IDs (Specify either accessLevelIds OR deviceNames). Accepts array of strings or numbers (e.g. [\"1\", \"2\"] or [1, 2])",
+                    "description": "AccessLevelIDs: HikCentral Access Level IDs (Specify either accessLevelIds OR accessLevelNames). Accepts array of strings or numbers (e.g. [\"1\", \"2\"] or [1, 2])",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -676,15 +1034,14 @@ const docTemplate = `{
                         "2"
                     ]
                 },
-                "deviceNames": {
-                    "description": "DeviceNames: Doors/devices to grant access (Specify either deviceNames OR accessLevelIds). Supports partial match (e.g. \"Main Entrance\")",
+                "accessLevelNames": {
+                    "description": "AccessLevelNames: HikCentral Access Level Names (auto-mapped to IDs via /privilege/group, e.g. [\"test-ACCESS-LEVEL\"])",
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
                     "example": [
-                        "Main Entrance",
-                        "Building A"
+                        "test-ACCESS-LEVEL"
                     ]
                 },
                 "endDateTime": {
@@ -769,15 +1126,6 @@ const docTemplate = `{
                         "2"
                     ]
                 },
-                "deviceNames": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "Main Entrance Door 1"
-                    ]
-                },
                 "endDateTime": {
                     "type": "string",
                     "example": "2026-12-31T23:59:59Z"
@@ -854,16 +1202,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "created"
                 },
-                "deviceNames": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "Main Entrance Door 1",
-                        "Building A Turnstile"
-                    ]
-                },
                 "endDateTime": {
                     "type": "string",
                     "example": "2026-12-31T23:59:59Z"
@@ -911,7 +1249,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "accessLevelIds": {
-                    "description": "AccessLevelIDs: HikCentral Access Level IDs (Specify either accessLevelIds OR deviceNames). Accepts array of strings or numbers (e.g. [\"1\", \"2\"] or [1, 2])",
+                    "description": "AccessLevelIDs: HikCentral Access Level IDs (Specify either accessLevelIds OR accessLevelNames). Accepts array of strings or numbers (e.g. [\"1\", \"2\"] or [1, 2])",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -921,15 +1259,14 @@ const docTemplate = `{
                         "2"
                     ]
                 },
-                "deviceNames": {
-                    "description": "DeviceNames: Doors/devices to grant access (Specify either deviceNames OR accessLevelIds). Supports partial match (e.g. \"Main Entrance\")",
+                "accessLevelNames": {
+                    "description": "AccessLevelNames: HikCentral Access Level Names (auto-mapped to IDs via /privilege/group, e.g. [\"test-ACCESS-LEVEL\"])",
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
                     "example": [
-                        "Main Entrance",
-                        "Building A"
+                        "test-ACCESS-LEVEL"
                     ]
                 },
                 "endDateTime": {

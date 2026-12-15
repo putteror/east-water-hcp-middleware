@@ -132,58 +132,6 @@ func TestPersonService(t *testing.T) {
 		}
 	})
 
-	t.Run("CreatePerson - with partial deviceNames matching", func(t *testing.T) {
-		req := &schema.CreatePersonRequest{
-			PersonName:        "Anan Sukkasem",
-			PersonCode:        "P100",
-			LicensePlateTexts: []string{"3กก9999"},
-			DeviceNames:       []string{"Main Entrance", "building a"},
-			StartDateTime:     "2026-05-01T08:00:00Z",
-			EndDateTime:       "2026-12-31T18:00:00Z",
-		}
-
-		resp, err := svc.CreatePerson(ctx, req)
-		if err != nil {
-			t.Fatalf("expected no error, got %v", err)
-		}
-		if resp.PersonCode != "P100" {
-			t.Errorf("expected PersonCode P100, got %s", resp.PersonCode)
-		}
-		if len(resp.DeviceNames) == 0 {
-			t.Fatal("expected deviceNames to be resolved and returned, got empty")
-		}
-		// "Main Entrance" should match "Main Entrance Door 1" and "Main Entrance Turnstile"
-		// "building a" should match "Building A Entrance" and "Building A Turnstile"
-		var foundDoor1, foundTurnstile, foundBuildingA bool
-		for _, d := range resp.DeviceNames {
-			if d == "Main Entrance Door 1" {
-				foundDoor1 = true
-			}
-			if d == "Main Entrance Turnstile" {
-				foundTurnstile = true
-			}
-			if d == "Building A Entrance" {
-				foundBuildingA = true
-			}
-		}
-		if !foundDoor1 || !foundTurnstile || !foundBuildingA {
-			t.Errorf("expected resolved device names, got: %v", resp.DeviceNames)
-		}
-	})
-
-	t.Run("UpdatePerson - update deviceNames", func(t *testing.T) {
-		req := &schema.UpdatePersonRequest{
-			DeviceNames: []string{"Pump"}, // should match "Pump Station Door 1"
-		}
-		resp, err := svc.UpdatePerson(ctx, "P001", req)
-		if err != nil {
-			t.Fatalf("expected no error, got %v", err)
-		}
-		if len(resp.DeviceNames) != 1 || resp.DeviceNames[0] != "Pump Station Door 1" {
-			t.Errorf("expected ['Pump Station Door 1'], got: %v", resp.DeviceNames)
-		}
-	})
-
 	t.Run("DeletePeople - existing person", func(t *testing.T) {
 		delReq := &schema.DeletePeopleRequest{
 			PersonCodes: []string{"P001"},
@@ -198,36 +146,59 @@ func TestPersonService(t *testing.T) {
 	})
 }
 
-func TestMatchDeviceNames(t *testing.T) {
-	known := []string{
-		"Main Entrance Door 1",
-		"Main Entrance Turnstile",
-		"Building A Entrance",
-		"Building B Entrance",
-		"East Water Gate Barrier In",
-	}
+func TestAccessLevelResolution(t *testing.T) {
+	mockPort := hikcentral.NewMockAdapter()
+	svc := NewPersonService(mockPort)
+	ctx := context.Background()
 
-	t.Run("Partial substring match case-insensitive", func(t *testing.T) {
-		matched := schema.MatchDeviceNames([]string{"main entrance", "building b"}, known)
-		if len(matched) != 3 {
-			t.Fatalf("expected 3 matches, got %d: %v", len(matched), matched)
+	t.Run("GetAccessLevels returns mock access levels", func(t *testing.T) {
+		items, page, err := svc.GetAccessLevels(ctx, schema.AccessLevelSearchQuery{})
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
 		}
-		if matched[0] != "Main Entrance Door 1" || matched[1] != "Main Entrance Turnstile" || matched[2] != "Building B Entrance" {
-			t.Errorf("unexpected matched items: %v", matched)
+		if len(items) < 2 || page.TotalRows < 2 {
+			t.Errorf("expected at least 2 access levels, got %d", len(items))
 		}
 	})
 
-	t.Run("Unknown device preserved as-is", func(t *testing.T) {
-		matched := schema.MatchDeviceNames([]string{"Special Secret Door"}, known)
-		if len(matched) != 1 || matched[0] != "Special Secret Door" {
-			t.Errorf("expected unknown device preserved, got: %v", matched)
+	t.Run("UpsertPerson resolves accessLevelNames to accessLevelIds", func(t *testing.T) {
+		resp, err := svc.UpsertPerson(ctx, &schema.CreatePersonRequest{
+			PersonCode:       "P_AL_001",
+			PersonName:       "Access Level Tester",
+			AccessLevelNames: []string{"test-ACCESS-LEVEL"},
+		})
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		if len(resp.AccessLevelIDs) != 1 || resp.AccessLevelIDs[0] != "1" {
+			t.Errorf("expected accessLevelIds [\"1\"], got %v", resp.AccessLevelIDs)
 		}
 	})
 
-	t.Run("Empty input", func(t *testing.T) {
-		matched := schema.MatchDeviceNames(nil, known)
-		if matched != nil {
-			t.Errorf("expected nil for empty input, got: %v", matched)
+	t.Run("UpsertPerson returns error when accessLevelName is unknown or partial", func(t *testing.T) {
+		_, err := svc.UpsertPerson(ctx, &schema.CreatePersonRequest{
+			PersonCode:       "P_AL_002",
+			PersonName:       "Unknown AL",
+			AccessLevelNames: []string{"NON_EXISTENT_LEVEL"},
+		})
+		if err == nil {
+			t.Fatal("expected error for unknown access level name, got nil")
+		}
+		if !errors.Is(err, common.ErrBadRequest) {
+			t.Errorf("expected ErrBadRequest, got %v", err)
+		}
+
+		// Partial match must also be rejected as not found
+		_, errPartial := svc.UpsertPerson(ctx, &schema.CreatePersonRequest{
+			PersonCode:       "P_AL_003",
+			PersonName:       "Partial AL",
+			AccessLevelNames: []string{"test"},
+		})
+		if errPartial == nil {
+			t.Fatal("expected error for partial access level name, got nil")
+		}
+		if !errors.Is(errPartial, common.ErrBadRequest) {
+			t.Errorf("expected ErrBadRequest for partial name, got %v", errPartial)
 		}
 	})
 }

@@ -1,0 +1,8 @@
+{
+  "baseUrl": "https://100.105.252.61:443",
+  "apiKey": "45260141",
+  "secret": "B7st8igiJnEcu66AOqXX",
+  "timeoutSeconds": 30,
+  "debug": true,
+  "useMock": false
+}

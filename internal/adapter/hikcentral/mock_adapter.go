@@ -101,7 +101,6 @@ func (m *MockAdapter) seedDefaults() {
 		Vehicles: []schema.HikVehicleData{
 			{PlateNo: "1กก1234"},
 		},
-		DeviceNames:    []string{"Main Entrance Door 1", "Building A Turnstile"},
 		AccessLevelIDs: []string{"1"},
 		HasFaceImage:   true,
 		FaceBase64:     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...mockBase64...",
@@ -118,7 +117,6 @@ func (m *MockAdapter) seedDefaults() {
 		Vehicles: []schema.HikVehicleData{
 			{PlateNo: "2ขข5678"},
 		},
-		DeviceNames:    []string{"East Water Gate Barrier In", "Pump Station Door 1"},
 		AccessLevelIDs: []string{"1", "2"},
 		HasFaceImage:   true,
 		FaceBase64:     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP...mockBase64P2...",
@@ -271,7 +269,6 @@ func (m *MockAdapter) CreatePerson(ctx context.Context, payload *schema.HikCreat
 		BeginTime:       payload.BeginTime,
 		EndTime:         payload.EndTime,
 		Vehicles:        payload.Vehicles,
-		DeviceNames:     payload.DeviceNames,
 		AccessLevelIDs:  payload.AccessLevelIDs,
 		HasFaceImage:    faceStr != "",
 		FaceBase64:      faceStr,
@@ -307,9 +304,6 @@ func (m *MockAdapter) UpdatePerson(ctx context.Context, payload *schema.HikCreat
 	if len(payload.Vehicles) > 0 {
 		existing.Vehicles = payload.Vehicles
 	}
-	if len(payload.DeviceNames) > 0 {
-		existing.DeviceNames = payload.DeviceNames
-	}
 	if len(payload.AccessLevelIDs) > 0 {
 		existing.AccessLevelIDs = payload.AccessLevelIDs
 	}
@@ -343,9 +337,6 @@ func (m *MockAdapter) UpsertPerson(ctx context.Context, payload *schema.HikCreat
 		if len(payload.Vehicles) > 0 {
 			existing.Vehicles = payload.Vehicles
 		}
-		if len(payload.DeviceNames) > 0 {
-			existing.DeviceNames = payload.DeviceNames
-		}
 		if len(payload.AccessLevelIDs) > 0 {
 			existing.AccessLevelIDs = payload.AccessLevelIDs
 		}
@@ -371,7 +362,6 @@ func (m *MockAdapter) UpsertPerson(ctx context.Context, payload *schema.HikCreat
 		BeginTime:       payload.BeginTime,
 		EndTime:         payload.EndTime,
 		Vehicles:        payload.Vehicles,
-		DeviceNames:     payload.DeviceNames,
 		AccessLevelIDs:  payload.AccessLevelIDs,
 		HasFaceImage:    faceStr != "",
 		FaceBase64:      faceStr,
@@ -414,6 +404,57 @@ func (m *MockAdapter) DeletePeople(ctx context.Context, personCodes []string) ([
 
 	_ = m.saveToFileLocked()
 	return deleted, failed, nil
+}
+
+func (m *MockAdapter) GetAccessLevels(ctx context.Context, query schema.AccessLevelSearchQuery) ([]schema.AccessLevelInfo, int, error) {
+	query.SetDefaults()
+
+	sample := []schema.AccessLevelInfo{
+		{
+			PrivilegeGroupID:   "1",
+			PrivilegeGroupName: "test-ACCESS-LEVEL",
+			Description:        "Visitor Main Gate & LPR",
+			IsDefault:          1,
+			ScheduleCode:       "1",
+			ScheduleName:       "All-day",
+			Elements: []schema.AccessLevelElementInfo{
+				{ID: 1, ElementType: 1002, Name: "Access Control:1", AreaName: "Floor:0", AreaID: 1},
+			},
+		},
+		{
+			PrivilegeGroupID:   "2",
+			PrivilegeGroupName: "VIP Access",
+			Description:        "Full Building Access",
+			IsDefault:          0,
+			ScheduleCode:       "1",
+			ScheduleName:       "All-day",
+			Elements: []schema.AccessLevelElementInfo{
+				{ID: 2, ElementType: 1002, Name: "Main Lobby Door", AreaName: "Building A", AreaID: 2},
+			},
+		},
+	}
+
+	searchLower := strings.ToLower(strings.TrimSpace(query.Search))
+	var filtered []schema.AccessLevelInfo
+	for _, item := range sample {
+		if searchLower != "" &&
+			!strings.Contains(strings.ToLower(item.PrivilegeGroupName), searchLower) &&
+			!strings.Contains(strings.ToLower(item.PrivilegeGroupID), searchLower) {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+
+	total := len(filtered)
+	start := (query.Page - 1) * query.Limit
+	if start >= total {
+		return []schema.AccessLevelInfo{}, total, nil
+	}
+	end := start + query.Limit
+	if end > total {
+		end = total
+	}
+	return filtered[start:end], total, nil
 }
 
 func (m *MockAdapter) CheckHealth(ctx context.Context) error {

@@ -1,0 +1,89 @@
+{{define "people_list"}}
+<section id="page-list" class="liquid-glass-modal rounded-3xl overflow-hidden">
+  <div class="px-6 py-5 border-b border-slate-200/70 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-sky-400 flex items-center justify-center">
+        <i class="fa-solid fa-users text-base"></i>
+      </div>
+      <div>
+        <div class="flex items-center space-x-2">
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">รายชื่อบุคคลในระบบ (Checked-In)</h2>
+          <span id="peopleCountBadge" class="px-2.5 py-0.5 text-xs font-semibold bg-blue-50 dark:bg-blue-900/50 text-blue-600 dark:text-sky-300 rounded-full">0</span>
+        </div>
+        <p class="text-xs text-slate-400">ข้อมูลผู้มาติดต่อที่ Check-In แล้วใน HikCentral Pro</p>
+      </div>
+    </div>
+
+    <div class="flex items-center flex-wrap gap-2">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input type="text" id="tableSearchInput" oninput="filterPeopleTable()" placeholder="ค้นหารหัส หรือ ชื่อ..."
+          class="pl-9 pr-4 py-2 w-52 text-xs bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+      </div>
+      <button type="button" onclick="loadPeopleList()"
+        class="px-3.5 py-2 text-xs font-medium rounded-xl bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:text-blue-600 text-slate-700 dark:text-slate-200 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-arrows-rotate text-xs"></i>
+        <span>รีเฟรช</span>
+      </button>
+      <button type="button" onclick="openUpsertPageNew()"
+        class="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-plus text-xs"></i>
+        <span>เพิ่มใหม่</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto custom-scrollbar">
+    <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300 border-collapse">
+      <thead>
+        <tr class="border-b border-slate-200/70 dark:border-slate-700/60 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-50/50 dark:bg-slate-900/30">
+          <th class="py-3.5 px-6">ข้อมูลบุคคล</th>
+          <th class="py-3.5 px-4">Person Code</th>
+          <th class="py-3.5 px-4">ป้ายทะเบียน</th>
+          <th class="py-3.5 px-4">ประตู / Access Level</th>
+          <th class="py-3.5 px-4 text-center">สถานะใบหน้า</th>
+          <th class="py-3.5 px-6 text-right">การจัดการ</th>
+        </tr>
+      </thead>
+      <tbody id="peopleTableBody" class="divide-y divide-slate-200/60 dark:divide-slate-700/50">
+        <tr>
+          <td colspan="6" class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-spinner fa-spin text-blue-500 text-xl mb-2"></i>
+            <p>กำลังโหลดข้อมูล...</p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Bar -->
+  <div class="px-6 py-3.5 border-t border-slate-200/70 dark:border-slate-700/60 bg-slate-50/40 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+    <div class="flex items-center space-x-2">
+      <span>ทั้งหมด <strong id="totalRowsText" class="text-slate-800 dark:text-white">0</strong> รายการ</span>
+      <span>|</span>
+      <span>แสดง</span>
+      <select id="pageSizeSelect" onchange="changePageSize()" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
+        <option value="10" selected>10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+      </select>
+      <span>รายการ/หน้า</span>
+    </div>
+
+    <div class="flex items-center space-x-2">
+      <button type="button" id="prevPageBtn" onclick="changePage(-1)" disabled
+        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        <i class="fa-solid fa-chevron-left text-[10px] mr-1"></i>ก่อนหน้า
+      </button>
+      <span class="px-2 font-medium text-slate-700 dark:text-slate-200">
+        หน้า <span id="currentPageText">1</span> / <span id="totalPagesText">1</span>
+      </span>
+      <button type="button" id="nextPageBtn" onclick="changePage(1)" disabled
+        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        ถัดไป<i class="fa-solid fa-chevron-right text-[10px] ml-1"></i>
+      </button>
+    </div>
+  </div>
+</section>
+{{end}}

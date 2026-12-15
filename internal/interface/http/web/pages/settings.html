@@ -1,0 +1,98 @@
+{{define "settings"}}
+<!-- PAGE: SETTINGS (config.json Live Editor) -->
+<section id="page-settings" class="hidden space-y-6">
+  <div class="liquid-glass-modal rounded-3xl overflow-hidden">
+    <!-- Header -->
+    <div class="px-7 py-5 border-b border-slate-200/70 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-sky-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/50">
+          <i class="fa-solid fa-sliders"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">ตั้งค่าการเชื่อมต่อ HikCentral Pro</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            บันทึกและใช้งานทันทีผ่าน <code id="settingConfigFilePath" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">config.json</code> โดยไม่ต้อง Restart
+          </p>
+        </div>
+      </div>
+
+      <button type="button" onclick="loadSettings()"
+        class="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-rotate-right"></i>
+        <span>โหลดค่าล่าสุด</span>
+      </button>
+    </div>
+
+    <!-- Form -->
+    <div class="p-7 space-y-5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          HikCentral Base URL <span class="text-rose-500">*</span>
+        </label>
+        <input type="text" id="settingBaseUrl" placeholder="เช่น https://100.105.252.61:443"
+          class="w-full px-4 py-2.5 text-sm font-mono bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            App Key (API Key)
+          </label>
+          <input type="text" id="settingApiKey" placeholder="เช่น 45260141"
+            class="w-full px-4 py-2.5 text-sm font-mono bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            App Secret
+          </label>
+          <div class="relative">
+            <input type="password" id="settingSecret" placeholder="App Secret"
+              class="w-full pl-4 pr-10 py-2.5 text-sm font-mono bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+            <button type="button" onclick="toggleSecretVisibility()" title="แสดง/ซ่อน Secret"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition">
+              <i id="secretEyeIcon" class="fa-regular fa-eye text-xs"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Timeout (วินาที)
+          </label>
+          <input type="number" min="1" max="300" id="settingTimeout" placeholder="30"
+            class="w-full px-4 py-2.5 text-sm font-mono bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+        </div>
+
+        <div class="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-900/40 sm:mt-5">
+          <div>
+            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Debug Logging</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">แสดง Request/Response Log ของ HCP</p>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="settingDebug" class="sr-only peer">
+            <div class="w-10 h-5 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 relative"></div>
+          </label>
+        </div>
+      </div>
+
+      <div id="settingsStatusBanner" class="hidden rounded-2xl px-4 py-3 text-xs font-medium"></div>
+    </div>
+
+    <!-- Footer -->
+    <div class="px-7 py-4 border-t border-slate-200/70 dark:border-slate-700/60 bg-slate-50/40 dark:bg-slate-900/30 flex flex-wrap items-center justify-end gap-3">
+      <button type="button" onclick="testSettingsConnection()"
+        class="px-4 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-plug text-emerald-500"></i>
+        <span>ทดสอบการเชื่อมต่อ</span>
+      </button>
+      <button type="button" onclick="saveSettings()"
+        class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span>บันทึกและใช้งานทันที</span>
+      </button>
+    </div>
+  </div>
+</section>
+{{end}}

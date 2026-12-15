@@ -27,6 +27,9 @@ type HikCentralPort interface {
 	// DeletePeople deletes multiple people by personCodes in HikCentral Pro
 	DeletePeople(ctx context.Context, personCodes []string) (deletedCodes []string, failedCodes []string, err error)
 
+	// GetAccessLevels retrieves the list of access levels (privilege groups) from HikCentral Pro
+	GetAccessLevels(ctx context.Context, query schema.AccessLevelSearchQuery) ([]schema.AccessLevelInfo, int, error)
+
 	// CheckHealth verifies connectivity with HikCentral Pro server
 	CheckHealth(ctx context.Context) error
 }

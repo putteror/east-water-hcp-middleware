@@ -1,0 +1,24 @@
+{{define "inspector"}}
+<section class="liquid-glass-modal rounded-3xl overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
+    <div class="flex items-center space-x-2.5">
+      <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+        <i class="fa-solid fa-terminal text-xs"></i>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-white">API Response Inspector</h3>
+        <p class="text-[11px] text-slate-400">ตรวจสอบ JSON ที่ส่งกลับจาก HikCentral Gateway แบบเรียลไทม์</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-2.5">
+      <span id="responseStatusBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+      <span id="responseTimeBadge" class="text-xs text-slate-400 font-mono"></span>
+    </div>
+  </div>
+  <div class="p-4 bg-slate-900">
+    <pre id="responseOutput" class="custom-scrollbar text-slate-200 text-xs overflow-x-auto max-h-52 font-mono leading-relaxed">{
+  "message": "พร้อมใช้งาน — เลือกเมนูด้านซ้ายเพื่อดูรายชื่อ หรือ ลงทะเบียน / Upsert"
+}</pre>
+  </div>
+</section>
+{{end}}

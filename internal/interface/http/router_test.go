@@ -55,8 +55,8 @@ func TestRouter_SwaggerAndHealth(t *testing.T) {
 			if w.Code != http.StatusOK {
 				t.Fatalf("expected status 200 for %s, got %d", path, w.Code)
 			}
-			if !strings.Contains(w.Body.String(), "East Water") {
-				t.Errorf("expected HTML body to contain 'East Water' for %s", path)
+			if !strings.Contains(w.Body.String(), "CENT ACCESS") {
+				t.Errorf("expected HTML body to contain 'CENT ACCESS' for %s", path)
 			}
 		}
 	})

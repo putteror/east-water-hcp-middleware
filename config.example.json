@@ -1,0 +1,8 @@
+{
+  "baseUrl": "https://127.0.0.1:443",
+  "apiKey": "your_app_key_here",
+  "secret": "your_app_secret_here",
+  "timeoutSeconds": 30,
+  "debug": true,
+  "useMock": false
+}

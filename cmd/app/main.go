@@ -40,8 +40,9 @@ import (
 func main() {
 	log.Println("=== Starting East Water API Integration Service (VMS to HikCentral Pro) ===")
 
-	// 1. Centralized Configuration
+	// 1. Centralized Configuration (loads .env then overrides from config.json)
 	cfg := config.LoadConfig()
+	config.EnsureConfigJSONFile(cfg.ThirdParty)
 
 	// 2. Outbound HikCentral Adapter (Ports & Adapters pattern)
 	// Database connection is intentionally omitted as this service acts as an API proxy/integration gateway.
@@ -61,12 +62,14 @@ func main() {
 	// 4. Primary Delivery / Interface Handlers
 	personHandler := handler.NewPersonHandler(personService)
 	healthHandler := handler.NewHealthHandler(hikCentralAdapter)
+	settingsHandler := handler.NewSettingsHandler(cfg, hikCentralAdapter)
 
 	// 5. Router & HTTP Server Setup
 	router := httpRouter.NewRouter(httpRouter.RouterDeps{
-		Config:        cfg,
-		PersonHandler: personHandler,
-		HealthHandler: healthHandler,
+		Config:          cfg,
+		PersonHandler:   personHandler,
+		HealthHandler:   healthHandler,
+		SettingsHandler: settingsHandler,
 	})
 
 	serverAddr := fmt.Sprintf(":%s", cfg.App.Port)
