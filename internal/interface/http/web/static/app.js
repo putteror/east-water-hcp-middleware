@@ -6,8 +6,126 @@ let pageSize = 10;
 let alCurrentPage = 1;
 let alTotalPages = 1;
 let alPageSize = 10;
+let activePage = 'list';
+const API_KEY_STORAGE = 'eastwater_api_key';
+
+function getApiKey() {
+  try {
+    return localStorage.getItem(API_KEY_STORAGE) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function updateApiKeyBadge() {
+  const btn = document.getElementById('apiKeyBtn');
+  const icon = document.getElementById('apiKeyIcon');
+  const text = document.getElementById('apiKeyBtnText');
+  if (!btn || !icon) return;
+  if (getApiKey()) {
+    btn.className = 'px-3 py-2 rounded-xl text-xs font-medium bg-emerald-50/90 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/80 transition flex items-center space-x-1.5';
+    icon.className = 'fa-solid fa-key text-xs text-emerald-600 dark:text-emerald-400';
+    if (text) text.innerText = 'API Key ✓';
+  } else {
+    btn.className = 'px-3 py-2 rounded-xl text-xs font-medium bg-white/60 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-blue-600 transition flex items-center space-x-1.5';
+    icon.className = 'fa-solid fa-key text-xs';
+    if (text) text.innerText = 'API Key';
+  }
+}
+
+function openApiKeyModal(errorMsg = '') {
+  const modal = document.getElementById('apiKeyModal');
+  const input = document.getElementById('apiKeyInput');
+  const errBox = document.getElementById('apiKeyError');
+  if (!modal || !input) return;
+  input.value = getApiKey();
+  input.type = 'password';
+  const eye = document.getElementById('apiKeyEyeIcon');
+  if (eye) eye.className = 'fa-solid fa-eye text-xs';
+  if (errBox) {
+    if (errorMsg) {
+      errBox.innerText = errorMsg;
+      errBox.classList.remove('hidden');
+    } else {
+      errBox.classList.add('hidden');
+    }
+  }
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 50);
+}
+
+function closeApiKeyModal() {
+  const modal = document.getElementById('apiKeyModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function toggleApiKeyVisibility() {
+  const input = document.getElementById('apiKeyInput');
+  const eye = document.getElementById('apiKeyEyeIcon');
+  if (!input || !eye) return;
+  if (input.type === 'password') {
+    input.type = 'text';
+    eye.className = 'fa-solid fa-eye-slash text-xs';
+  } else {
+    input.type = 'password';
+    eye.className = 'fa-solid fa-eye text-xs';
+  }
+}
+
+function reloadCurrentPageData() {
+  loadPeopleList();
+  if (activePage === 'access-levels') {
+    loadAccessLevels();
+  } else if (activePage === 'settings') {
+    loadSettings();
+  }
+}
+
+function saveApiKey(e) {
+  if (e) e.preventDefault();
+  const input = document.getElementById('apiKeyInput');
+  const val = input ? input.value.trim() : '';
+  try {
+    if (val) {
+      localStorage.setItem(API_KEY_STORAGE, val);
+    } else {
+      localStorage.removeItem(API_KEY_STORAGE);
+    }
+  } catch (err) {}
+  updateApiKeyBadge();
+  closeApiKeyModal();
+  reloadCurrentPageData();
+}
+
+function clearApiKey() {
+  try {
+    localStorage.removeItem(API_KEY_STORAGE);
+  } catch (err) {}
+  const input = document.getElementById('apiKeyInput');
+  if (input) input.value = '';
+  updateApiKeyBadge();
+  closeApiKeyModal();
+}
+
+async function apiFetch(url, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  const apiKey = getApiKey();
+  if (apiKey) {
+    headers['x-api-key'] = apiKey;
+  }
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  if (res.status === 401) {
+    openApiKeyModal(apiKey ? 'API Key ไม่ถูกต้อง กรุณากรอกใหม่อีกครั้ง' : 'เซิร์ฟเวอร์นี้เปิดใช้งาน API Key กรุณากรอก x-api-key เพื่อใช้งานหน้า UI');
+  }
+  return res;
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeApiKeyModal();
+});
 
 window.addEventListener('DOMContentLoaded', () => {
+  updateApiKeyBadge();
   checkHealth();
   loadPeopleList();
   setDefaultDates();
@@ -27,6 +145,7 @@ function toggleTheme() {
 
 // Page Navigation (Left Liquid Glass Sidebar)
 function switchPage(pageName) {
+  activePage = pageName;
   ['list', 'upsert', 'access-levels', 'settings'].forEach(p => {
     const section = document.getElementById(`page-${p}`);
     const btn = document.getElementById(`navBtn-${p}`);
@@ -287,7 +406,7 @@ async function executeRequest(url, method, body) {
     };
     if (body) opts.body = JSON.stringify(body);
 
-    const res = await fetch(url, opts);
+    const res = await apiFetch(url, opts);
     const duration = Math.round(performance.now() - startTime);
     const json = await res.json();
 
@@ -329,7 +448,7 @@ function changePageSize() {
 
 async function loadPeopleList() {
   try {
-    const res = await fetch(`/api/people?page=${currentPage}&limit=${pageSize}`);
+    const res = await apiFetch(`/api/people?page=${currentPage}&limit=${pageSize}`);
     const json = await res.json();
     if (!res.ok || json.success === false) {
       document.getElementById('peopleTableBody').innerHTML =
@@ -515,7 +634,7 @@ async function loadAccessLevels() {
     });
     if (searchVal) params.set('search', searchVal);
 
-    const res = await fetch(`/api/access-levels?${params.toString()}`);
+    const res = await apiFetch(`/api/access-levels?${params.toString()}`);
     const json = await res.json();
     if (!res.ok || json.success === false) {
       tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-rose-500">โหลดข้อมูลไม่สำเร็จ: ${json.message || res.statusText}</td></tr>`;

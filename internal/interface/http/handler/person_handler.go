@@ -374,7 +374,8 @@ func (h *PersonHandler) extractFaceImage(c *gin.Context) *multipart.FileHeader {
 func (h *PersonHandler) handleError(c *gin.Context, err error) {
 	var tpErr *common.ThirdPartyError
 	if errors.As(err, &tpErr) {
-		status := http.StatusBadGateway
+		// Use 422 instead of 502 so reverse proxies / Cloudflare do not replace the JSON error body
+		status := http.StatusUnprocessableEntity
 		if tpErr.StatusCode == http.StatusBadRequest {
 			status = http.StatusBadRequest
 		}
@@ -391,7 +392,9 @@ func (h *PersonHandler) handleError(c *gin.Context, err error) {
 		common.ErrorResponse(c, http.StatusConflict, err.Error())
 	case errors.Is(err, common.ErrThirdPartyTimeout):
 		common.ErrorResponse(c, http.StatusGatewayTimeout, "HikCentral Pro request timed out")
-	case errors.Is(err, common.ErrThirdPartyService), errors.Is(err, common.ErrThirdPartyBadResp):
+	case errors.Is(err, common.ErrThirdPartyBadResp):
+		common.ErrorResponse(c, http.StatusUnprocessableEntity, "HikCentral Pro response error: "+err.Error())
+	case errors.Is(err, common.ErrThirdPartyService):
 		common.ErrorResponse(c, http.StatusBadGateway, "HikCentral Pro service error: "+err.Error())
 	default:
 		common.ErrorResponse(c, http.StatusInternalServerError, "Internal server error: "+err.Error())
